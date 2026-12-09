@@ -80,11 +80,17 @@ small interface app and connects to it.
 
 - [ ] Server program that transcribes audio sent by the apps
 - [ ] "Use a server" engine option in the app (alongside the local model)
-- [ ] User accounts on the server: password and/or passkey; a key per device
+- [ ] User accounts on the server. Decided: sign in once per device with a
+      password; the device then keeps its own key, which can be revoked
 - [ ] Encrypted connection between app and server
 - [ ] Each user's settings, vocabulary and shortcuts stored on the server so a
       new device only needs the app installed and a sign-in
-- [ ] Macros stay tamper-checked on each device even though they sync via the server
+- [ ] Macros live on each device and are tailored to it; they do not sync (decided)
+- [ ] Macro catalog on the server: a master list you can publish macros to
+- [ ] Import chosen macros from the catalog onto a device
+  - shows what the macro does before importing
+  - needs the macro passphrase, like any other macro change
+  - later changes in the catalog never alter a device's copy automatically
 - [ ] Server keeps no audio and logs nothing that was said
 - [ ] Test the GTX 1080 as the server GPU (use `int8` or `float32` precision, not `float16`)
 
