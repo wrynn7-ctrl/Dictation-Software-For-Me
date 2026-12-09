@@ -10,5 +10,5 @@ dist/
 # Personal settings, commands and macros must never be committed
 config.json
 commands*.json
-macros*
+macros*.json
 *.key
