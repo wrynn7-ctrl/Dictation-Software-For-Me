@@ -70,6 +70,8 @@ is asked for only when adding or editing macros, never to start or dictate.
 - [ ] Package as a single `.exe` installer
 - [ ] Transcribe audio files
 - [ ] Try the NVIDIA Parakeet model as an alternative engine
+- [ ] Linux version, after the Windows version is done
+      (needs Linux replacements for typing into windows, the global hotkey and start-at-login)
 
 ## Your additions
 
