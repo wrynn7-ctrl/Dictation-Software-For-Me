@@ -198,7 +198,24 @@ class SettingsDialog(QDialog):
         )
         self.commands = self.spoken.table
         self._add_command = self.spoken.add
-        return self.spoken
+        self.literal_on = QCheckBox("To type the word itself, say this first:")
+        self.literal_on.setChecked(self.cfg.literal_word_enabled)
+        self.literal_on.setToolTip("Example: \"word comma\" types the word \"comma\" instead of a , symbol.")
+        self.literal_word = QLineEdit(self.cfg.literal_word)
+        self.literal_word.setMaximumWidth(160)
+        self.literal_on.toggled.connect(self.literal_word.setEnabled)
+        self.literal_word.setEnabled(self.cfg.literal_word_enabled)
+        row = QHBoxLayout()
+        row.addWidget(self.literal_on)
+        row.addWidget(self.literal_word)
+        row.addStretch()
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 9)  # the table widget brings its own margins
+        layout.addWidget(self.spoken)
+        row.setContentsMargins(11, 0, 11, 0)
+        layout.addLayout(row)
+        return page
 
     def _shortcuts_tab(self) -> QWidget:
         self.shortcuts = PairTable(
@@ -248,10 +265,26 @@ class SettingsDialog(QDialog):
             "instead of typed. Double-click a phrase to change it; leave it empty to turn that command off."
         )
         note.setWordWrap(True)
+        self.prefix_on = QCheckBox("Only obey commands that start with:")
+        self.prefix_on.setChecked(self.cfg.command_prefix_enabled)
+        self.prefix_on.setToolTip(
+            "Example: with \"computer\", you say \"computer scratch that\". Plain \"scratch that\" is then "
+            "typed as ordinary words. Spoken punctuation and shortcuts are not affected."
+        )
+        self.prefix = QLineEdit(self.cfg.command_prefix)
+        self.prefix.setMaximumWidth(160)
+        self.prefix_on.toggled.connect(self.prefix.setEnabled)
+        self.prefix.setEnabled(self.cfg.command_prefix_enabled)
+        row = QHBoxLayout()
+        row.addWidget(self.prefix_on)
+        row.addWidget(self.prefix)
+        row.addStretch()
+
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.addWidget(note)
         layout.addWidget(self.voice)
+        layout.addLayout(row)
         return page
 
     def _advanced_tab(self) -> QWidget:
@@ -310,6 +343,13 @@ class SettingsDialog(QDialog):
         if voice["sleep"] and not voice["wake"]:
             raise ValueError("The sleep command needs a wake phrase too, or there is no way to wake by voice.")
 
+        prefix = " ".join(self.prefix.text().lower().split())
+        literal = " ".join(self.literal_word.text().lower().split())
+        if self.prefix_on.isChecked() and not prefix:
+            raise ValueError("Type the word or phrase that commands must start with, or untick that box.")
+        if self.literal_on.isChecked() and not literal:
+            raise ValueError("Type the word that makes punctuation words literal, or untick that box.")
+
         def value(box: QComboBox):
             if box.isEditable() and box.currentText() != box.itemText(box.currentIndex()):
                 return box.currentText().strip()
@@ -322,6 +362,8 @@ class SettingsDialog(QDialog):
             keep_mic_open=self.keep_mic_open.isChecked(), spoken_commands=commands,
             pause_seconds=round(self.pause.value(), 1), voice_commands=voice,
             shortcuts=shortcuts, replacements=replacements, vocabulary=vocabulary,
+            command_prefix_enabled=self.prefix_on.isChecked(), command_prefix=prefix or self.cfg.command_prefix,
+            literal_word_enabled=self.literal_on.isChecked(), literal_word=literal or self.cfg.literal_word,
             model=value(self.model), device=self.device.currentData(),
             compute_type=value(self.compute_type), language=self.language.text().strip(),
         )

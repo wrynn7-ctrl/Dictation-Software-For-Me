@@ -34,6 +34,8 @@ build order, but the order can change.
 - [x] "Add word" by voice
 - [x] Pronunciations: "sounds like X → write Y" rules
 - [x] Settings tabs for shortcuts, vocabulary and pronunciations
+- [x] Optional command word: commands obeyed only when they start with it
+- [x] "Word comma" types the punctuation word itself (can be switched off)
 - [ ] Confirm all of the above work on the real PC
 - [x] "Remember this fix" stays unticked by default (decided)
 

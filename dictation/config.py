@@ -29,6 +29,12 @@ class Config:
     spoken_commands: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_SPOKEN))
     # Voice command -> phrase that triggers it ("" turns that command off).
     voice_commands: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_VOICE_COMMANDS))
+    # If on, voice commands are obeyed only when they start with this word or phrase.
+    command_prefix_enabled: bool = False
+    command_prefix: str = "computer"
+    # If on, saying this before a punctuation word types the word itself ("word comma").
+    literal_word_enabled: bool = True
+    literal_word: str = "word"
     # Shortcut phrase -> the longer text typed in its place.
     shortcuts: dict[str, str] = field(default_factory=dict)
     # Names and jargon the speech model should listen out for.

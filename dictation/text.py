@@ -39,12 +39,15 @@ def normalize(phrase: str) -> str:
     return " ".join(kept.split())
 
 
-def match_command(transcript: str, commands: dict[str, str]) -> str | None:
-    """Return the voice command if the whole phrase is exactly its trigger."""
+def match_command(transcript: str, commands: dict[str, str], prefix: str = "") -> str | None:
+    """Return the voice command if the whole phrase is exactly its trigger.
+
+    With a prefix (e.g. "computer"), only "computer scratch that" counts.
+    """
     heard = normalize(transcript)
     if heard:
         for action, phrase in commands.items():
-            if heard == normalize(phrase):
+            if normalize(phrase) and heard == normalize(f"{prefix} {phrase}"):
                 return action
     return None
 
@@ -137,11 +140,15 @@ class Formatter:
         commands: dict[str, str] | None = None,
         shortcuts: dict[str, str] | None = None,
         replacements: dict[str, str] | None = None,
+        literal_word: str = "",
     ):
         self.punctuation = punctuation
         self._shortcuts = shortcuts or {}
         self._replacements = replacements or {}
         commands = DEFAULT_SPOKEN if commands is None else commands
+        # Said before a punctuation word, this types the word itself ("word comma" -> "comma").
+        self._literal = tuple(normalize(literal_word).split())
+        self._punctuation_words = {tuple(normalize(phrase).split()) for phrase in commands}
         # Spoken mode: punctuation words and shortcut phrases are found in one pass.
         self._commands = {
             tuple(normalize(phrase).split()): typed
@@ -165,6 +172,17 @@ class Formatter:
             return text + " " if text else ""
         return self._spoken(transcript)
 
+    def _literal_escape(self, words: list[str], i: int) -> tuple[int, int]:
+        """If the escape word is at `i` followed by a punctuation phrase, return
+        (words to skip, words to type as plain text); otherwise (0, 0)."""
+        k = len(self._literal)
+        if not k or tuple(normalize(w) for w in words[i:i + k]) != self._literal:
+            return 0, 0
+        for n in range(min(self._max_words, len(words) - i - k), 0, -1):
+            if tuple(normalize(w) for w in words[i + k:i + k + n]) in self._punctuation_words:
+                return k, n
+        return 0, 0
+
     def _spoken(self, transcript: str) -> str:
         # 1. Drop the model's own punctuation and the capitals that came with it.
         words: list[str] = []
@@ -180,12 +198,18 @@ class Formatter:
 
         # 2. Replace spoken punctuation and shortcut phrases, and build the text.
         out = ""
-        i = 0
+        i = plain_until = 0
         while i < len(words):
+            if i >= plain_until:
+                skip, n_plain = self._literal_escape(words, i)
+                i += skip
+                plain_until = i + n_plain
             for n in range(min(self._max_words, len(words) - i), 0, -1):  # longest phrase first
                 symbol = self._commands.get(tuple(normalize(w) for w in words[i:i + n]))
                 if symbol is not None:
                     break
+            if i < plain_until:  # escaped: type these words as they are
+                symbol = None
             if symbol is not None:
                 if symbol[:1] in _NO_SPACE_BEFORE:
                     out = out.rstrip(" ")

@@ -63,6 +63,8 @@ def status_text(state: str, cfg: Config) -> str:
         "continuous": f"On: press {cfg.hotkey} to start listening",
     }[cfg.mode]
     wake = cfg.voice_commands.get("wake") or "wake up"
+    if cfg.command_prefix_enabled:
+        wake = f"{cfg.command_prefix} {wake}"
     return {
         ctl.LOADING: "Loading speech model…",
         ctl.READY: ready,

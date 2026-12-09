@@ -205,3 +205,18 @@ def test_add_word_popup(app, tmp_path):
     assert saved.vocabulary == ["EMDR"] and saved.replacements == {"e m d r": "EMDR"}
     assert t.controller.calls[-1] == "resume" and t.popup is None
     t.exit()
+
+
+def test_settings_prefix_and_literal_word(app):
+    dialog = settings.SettingsDialog(config.Config(), microphones=list)
+    assert not dialog.prefix_on.isChecked() and not dialog.prefix.isEnabled()
+    assert dialog.literal_on.isChecked() and dialog.literal_word.text() == "word"
+    dialog.prefix_on.setChecked(True)
+    dialog.prefix.setText(" Hey  Dragon ")
+    dialog.literal_on.setChecked(False)
+    cfg = dialog.new_config()
+    assert (cfg.command_prefix_enabled, cfg.command_prefix, cfg.literal_word_enabled) == (True, "hey dragon", False)
+    assert tray.status_text(ctl.SLEEPING, cfg) == 'Asleep: say "hey dragon wake up"'
+    dialog.prefix.setText("")
+    with pytest.raises(ValueError, match="commands must start with"):
+        dialog.new_config()

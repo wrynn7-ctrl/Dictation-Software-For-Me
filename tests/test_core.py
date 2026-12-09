@@ -431,3 +431,31 @@ def test_config_gains_new_voice_commands(tmp_path):
     assert cfg.voice_commands["scratch"] == "delete that" and cfg.voice_commands["sleep"] == ""
     assert cfg.voice_commands["correct"] == "correct that"
     assert "add_word" in path.read_text()
+
+
+def test_literal_word_types_punctuation_words():
+    spoken = {"period": ".", "comma": ",", "new line": "\n"}
+    f = Formatter("spoken", spoken, literal_word="word")
+    assert f.format("the Victorian period") == "The Victorian. "
+    assert f.format("the Victorian word period") == "The Victorian period "
+    assert f.format("press word new line comma then word comma period") == "press new line, then comma. "
+    assert f.format("a word about this") == "A word about this "  # not before punctuation: ordinary word
+    off = Formatter("spoken", spoken)  # setting switched off
+    assert off.format("the Victorian word period") == "The Victorian word. "
+
+
+def test_command_prefix():
+    from dictation.text import DEFAULT_VOICE_COMMANDS, match_command
+    assert match_command("Computer, scratch that.", DEFAULT_VOICE_COMMANDS, "computer") == "scratch"
+    assert match_command("scratch that", DEFAULT_VOICE_COMMANDS, "computer") is None
+    assert match_command("computer", {"scratch": ""}, "computer") is None  # a switched-off command never fires
+
+    heard = ["One.", "Scratch that.", "Computer, scratch that."]
+    rig = _Rig(engine_factory=lambda cfg: _FakeEngine(heard), command_prefix_enabled=True)
+    rig.wait(ctl.READY)
+    for _ in heard:
+        rig.listeners[0].press(START)
+        rig.listeners[0].press(STOP)
+    rig.until(lambda: len(rig.typed) == 3)
+    assert rig.typed == ["One. ", "Scratch that. ", "\b" * 14]  # without the prefix it is just text
+    rig.controller.quit()

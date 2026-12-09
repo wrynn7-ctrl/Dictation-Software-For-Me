@@ -78,6 +78,12 @@ instead of typed. The phrases can be changed, or switched off, on the
 | "correct that" | Opens a box to fix the last phrase (see Corrections) |
 | "add word" | Opens a box to teach a new word (see Vocabulary) |
 
+**Command word.** If your work uses these phrases as ordinary words, tick
+"Only obey commands that start with" on the Voice commands tab and choose a
+word or phrase, e.g. "computer". Then only "computer scratch that" is obeyed and
+plain "scratch that" is typed as text. Spoken punctuation and shortcuts are not
+affected.
+
 "Scratch that" presses Backspace once per character, so it only works properly
 if the cursor is still at the end of what was dictated.
 
@@ -162,7 +168,8 @@ Enter). Closing punctuation attaches to the word before it and opening
 brackets to the word after. The next word is capitalised after anything ending in `.`, `?` or `!`
 and after a new paragraph.
 
-- A command phrase is always converted, so pick phrases you would not otherwise say.
+- To type a punctuation word itself, say "word" first: "word comma" types
+  "comma". This can be switched off, or the word changed, below the table.
 - A name at the very start of a phrase can lose its capital mid-sentence.
 - Say punctuation in the same breath as the words before it; said on its own
   after releasing the hotkey, it is typed after a space.

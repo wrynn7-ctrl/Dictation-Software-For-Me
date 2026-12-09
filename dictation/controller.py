@@ -153,7 +153,10 @@ class Controller:
 
     @staticmethod
     def _make_formatter(cfg: Config) -> Formatter:
-        return Formatter(cfg.punctuation, cfg.spoken_commands, cfg.shortcuts, cfg.replacements)
+        return Formatter(
+            cfg.punctuation, cfg.spoken_commands, cfg.shortcuts, cfg.replacements,
+            literal_word=cfg.literal_word if cfg.literal_word_enabled else "",
+        )
 
     def _apply_config(self, cfg: Config) -> None:
         old, was_off = self.cfg, self.state == OFF
@@ -301,7 +304,8 @@ class Controller:
             started = time.perf_counter()
             transcript = self._engine.transcribe(audio)
             took = time.perf_counter() - started
-            command = match_command(transcript, self.cfg.voice_commands)
+            prefix = self.cfg.command_prefix if self.cfg.command_prefix_enabled else ""
+            command = match_command(transcript, self.cfg.voice_commands, prefix)
             if self._asleep:
                 if command == "wake":
                     self._asleep = False
