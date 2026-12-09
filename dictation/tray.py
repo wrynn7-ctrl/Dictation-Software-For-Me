@@ -81,10 +81,18 @@ class Tray(QObject):
     notice = Signal(str)
     request = Signal(str, str)  # a voice command that needs a pop-up box
 
-    def __init__(self, cfg: Config, config_path: Path, log_path: Path | None, controller_factory=ctl.Controller):
+    def __init__(self, cfg: Config, config_path: Path, log_path: Path | None, controller_factory=ctl.Controller,
+                 macro_store=None):
         super().__init__()
         self.cfg, self.config_path, self.log_path = cfg, config_path, log_path
         self.settings_dialog = None
+        self.macros_dialog = None
+        if macro_store is None:
+            from .macros import MacroStore
+
+            macro_store = MacroStore(config_path.with_name("macros.json"))
+        self.macro_store = macro_store
+        self.macros = macro_store.load()  # [] if the file fails its signature check
         self.icons = {state: make_icon(state) for state in COLORS}
         self.tray = QSystemTrayIcon(self.icons[ctl.LOADING])
         self.menu = QMenu()
@@ -116,6 +124,7 @@ class Tray(QObject):
 
         self.menu.addSeparator()
         self.menu.addAction("Settings…").triggered.connect(self.open_settings)
+        self.menu.addAction("Macros…").triggered.connect(self.open_macros)
         self.menu.addAction("Open settings file").triggered.connect(lambda: os.startfile(self.config_path))
         if log_path:
             self.menu.addAction("Open log").triggered.connect(lambda: os.startfile(self.log_path))
@@ -131,12 +140,16 @@ class Tray(QObject):
 
         self.controller = controller_factory(
             cfg, on_state=self.state_changed.emit, on_notice=self.notice.emit,
-            on_request=self.request.emit,
+            on_request=self.request.emit, macros=self.macros,
             on_phrase=lambda text, audio_s, took_s: print(f"{audio_s:.1f}s audio transcribed in {took_s:.2f}s"),
         )
         self.show_state(ctl.LOADING)
         self.tray.show()
         self.controller.start()
+        if self.macro_store.status == "tampered":
+            QTimer.singleShot(1500, lambda: self.show_notice(
+                "The macro file was changed outside this app, so macros are switched off. "
+                "Open Macros… from this icon's menu for details."))
 
     def show_state(self, state: str) -> None:
         text = status_text(state, self.cfg)
@@ -185,6 +198,31 @@ class Tray(QObject):
         self.cfg = cfg
         self.mode_actions[cfg.mode].setChecked(True)
         self.controller.apply_config(cfg)
+
+    def open_macros(self) -> None:
+        from .macros_ui import MacrosDialog
+
+        if self.macros_dialog is not None:
+            self.macros_dialog.raise_()
+            self.macros_dialog.activateWindow()
+            return
+        reserved = {p: "a voice command" for p in self.cfg.voice_commands.values() if p}
+        reserved.update({p: "a shortcut" for p in self.cfg.shortcuts})
+        dialog = self.macros_dialog = MacrosDialog(self.macro_store, self.macros, reserved)
+        dialog.setWindowIcon(self.icons[ctl.READY])
+        dialog.accepted.connect(lambda: self.use_macros(dialog.macros))
+        dialog.finished.connect(self._macros_closed)
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
+
+    def _macros_closed(self) -> None:
+        self.macros_dialog.deleteLater()
+        self.macros_dialog = None
+
+    def use_macros(self, macros: list[dict]) -> None:
+        self.macros = macros
+        self.controller.set_macros(macros)
 
     # -- "correct that" and "add word" ------------------------------------------------
     def handle_request(self, kind: str, last_typed: str) -> None:

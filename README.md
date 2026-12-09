@@ -4,8 +4,8 @@ Local, private speech-to-text for Windows: hold a hotkey, speak, and the text is
 typed into whichever window is active. Transcription runs on your own GPU with
 [faster-whisper](https://github.com/SYSTRAN/faster-whisper); no audio leaves the PC.
 
-**Status: milestone 4** (shortcut phrases, vocabulary, pronunciations and
-corrections). Macros and the home server come later; see [TODO.md](TODO.md).
+**Status: milestone 6** (voice macros with tamper protection). The home
+server comes later; see [TODO.md](TODO.md).
 
 ## Setup (Windows, NVIDIA GPU)
 
@@ -36,7 +36,7 @@ start downloads the speech model (about 1.6 GB), during which the icon is amber.
 | Grey, struck through | Off, or something went wrong |
 
 Left-click the icon to turn dictation on or off. Right-click for the menu:
-on/off, hotkey mode, start with Windows, settings, open the log, and exit.
+on/off, hotkey mode, start with Windows, settings, macros, open the log, and exit.
 While dictation is off the hotkey is released and the microphone is closed.
 
 Problems are shown as a notification and written to
@@ -125,6 +125,38 @@ as a pronunciation rule; it is off by default so that one-off fixes such as
 
 Dictation is paused while the box is open. As with "scratch that", the
 replacement only works if the cursor is still at the end of the phrase.
+
+## Macros
+
+A macro is a spoken phrase that carries out a list of steps. Right-click the
+tray icon and choose **Macros…** to add or edit them. Each step is one of:
+
+| Step | Example |
+|---|---|
+| Type text | any text; `\n` is the Enter key |
+| Press keys | `ctrl+s`, `alt+f4`, `win+r`, `enter` |
+| Open | a program, file, folder or web address, e.g. `chrome` |
+| Wait | a number of seconds, to let a program catch up |
+
+Say the phrase on its own, with a pause before and after. If the command word
+is switched on, macros need it too.
+
+**Protection.** Macros can do real damage if someone changes them, so:
+
+- Saving any change needs the macro passphrase. Dictating and running macros never do.
+- The first time you save, Windows asks for administrator approval once. This
+  stores the key used to check your macros where it cannot be changed without
+  that approval.
+- At every start the macro file is checked against that key. If it was changed
+  outside the app in any way, no macro runs and a warning is shown.
+- A forgotten passphrase cannot be recovered. **Reset** deletes all macros and
+  lets you choose a new one.
+
+Macros are stored per PC in `%APPDATA%\Dictation\macros.json`.
+
+Until the app is installed somewhere that needs administrator approval to
+modify (planned), someone who can change the program's own files could remove
+the check.
 
 ## Settings
 

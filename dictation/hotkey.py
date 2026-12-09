@@ -24,6 +24,7 @@ _NAMED_KEYS = {
     "insert": 0x2D, "delete": 0x2E, "home": 0x24, "end": 0x23,
     "pageup": 0x21, "pagedown": 0x22, "pause": 0x13, "scrolllock": 0x91,
     "capslock": 0x14, "`": 0xC0, "\\": 0xDC,
+    "left": 0x25, "up": 0x26, "right": 0x27, "down": 0x28, "printscreen": 0x2C,
 }
 _ALIASES = {
     "control": "ctrl", "windows": "win", "meta": "win", "escape": "esc", "return": "enter",

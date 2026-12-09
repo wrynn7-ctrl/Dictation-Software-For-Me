@@ -12,6 +12,7 @@ import time
 from typing import Callable
 
 from . import hotkey
+from . import macros as macros_mod
 from .audio import SAMPLE_RATE, Recorder
 from .config import Config
 from .text import Formatter, match_command
@@ -35,6 +36,12 @@ def _default_typer(text: str) -> None:
     from .typer import type_text
 
     type_text(text)
+
+
+def _default_macro_runner(steps: list[dict]) -> None:
+    from .typer import press_keys, type_text
+
+    macros_mod.run(steps, type_text=type_text, press_keys=press_keys)
 
 
 def _default_vad():
@@ -66,12 +73,16 @@ class Controller:
         listen=hotkey.listen,
         beep: Callable[[int], None] = _default_beep,
         vad_factory: Callable[[], Callable] = _default_vad,
+        macros: list[dict] | None = None,  # already verified by MacroStore
+        macro_runner: Callable[[list[dict]], None] = _default_macro_runner,
     ):
         self.cfg = cfg
         self.state = LOADING
         self._on_state, self._on_notice, self._on_phrase = on_state, on_notice, on_phrase
         self._on_request = on_request
         self._suspended = False  # a correction box is open: ignore the hotkey and microphone
+        self._macros = list(macros or [])
+        self._macro_runner = macro_runner
         self._engine_factory, self._typer, self._listen, self._beep = engine_factory, typer, listen, beep
         self._recorder_factory = recorder_factory
         self._recorder = recorder_factory(cfg)
@@ -99,6 +110,10 @@ class Controller:
     def apply_config(self, cfg: Config) -> None:
         """Switch to new settings; the model is reloaded only if it changed."""
         self._commands.put(("config", cfg))
+
+    def set_macros(self, macros: list[dict]) -> None:
+        """Replace the macros in use (only ever called with a verified list)."""
+        self._commands.put(("macros", list(macros)))
 
     def correct(self, old: str, new: str) -> None:
         """Replace the last phrase typed (if it is still `old`) with `new`."""
@@ -200,6 +215,8 @@ class Controller:
             if self._listener is not None:  # restart the hotkey with the new mode
                 self._disable()
                 self._enable()
+        elif kind == "macros":
+            self._macros = command[1]
         elif kind == "resume":
             self._suspended = False
         elif kind == "correct":
@@ -324,6 +341,8 @@ class Controller:
                 if command == "add_word" or self._typed:
                     self._suspended = True
                     self._on_request(command, self._typed[-1][0] if self._typed else "")
+            elif command is None and (macro := macros_mod.match(transcript, self._macros, prefix)):
+                self._macro_runner(macro["steps"])
             else:  # ordinary words, or a command that does not apply right now
                 before = self._formatter.snapshot()
                 text = self._formatter.format(transcript)

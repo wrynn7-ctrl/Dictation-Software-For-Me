@@ -459,3 +459,32 @@ def test_command_prefix():
     rig.until(lambda: len(rig.typed) == 3)
     assert rig.typed == ["One. ", "Scratch that. ", "\b" * 14]  # without the prefix it is just text
     rig.controller.quit()
+
+
+def test_controller_runs_macros():
+    ran = []
+    chrome = {"phrase": "open chrome", "steps": [{"do": "open", "value": "chrome"}]}
+    heard = ["Open Chrome.", "I said open chrome today.", "Computer, open chrome.", "Open Chrome."]
+    rig = _Rig(engine_factory=lambda cfg: _FakeEngine(heard))
+    rig.controller._macro_runner = ran.append
+    rig.controller.set_macros([chrome])
+    rig.wait(ctl.READY)
+
+    def dictate():
+        rig.listeners[-1].press(START)
+        rig.listeners[-1].press(STOP)
+
+    dictate()
+    rig.until(lambda: ran)
+    assert ran == [chrome["steps"]] and rig.typed == []  # obeyed, not typed
+    dictate()
+    rig.until(lambda: rig.typed)
+    assert rig.typed == ["I said open chrome today. "] and len(ran) == 1  # only when said on its own
+
+    rig.controller.apply_config(config.Config(command_prefix_enabled=True))
+    dictate()
+    rig.until(lambda: len(ran) == 2)
+    dictate()  # without the command word it is just text
+    rig.until(lambda: len(rig.typed) == 2)
+    assert rig.typed[-1] == "Open Chrome. " and len(ran) == 2
+    rig.controller.quit()

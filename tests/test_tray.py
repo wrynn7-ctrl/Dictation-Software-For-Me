@@ -14,8 +14,9 @@ from dictation import config, controller as ctl, settings, tray
 
 
 class FakeController:
-    def __init__(self, cfg, on_state, on_notice, on_phrase, on_request):
-        self.cfg, self.on_state, self.calls = cfg, on_state, []
+    def __init__(self, cfg, on_state, on_notice, on_phrase, on_request, macros=()):
+        self.cfg, self.on_state, self.calls, self.macros = cfg, on_state, [], list(macros)
+    def set_macros(self, macros): self.calls.append(("macros", macros)); self.macros = macros
     def start(self): self.calls.append("start")
     def set_enabled(self, value): self.calls.append(("enabled", value))
     def set_mode(self, mode): self.calls.append(("mode", mode)); self.cfg.mode = mode

@@ -44,31 +44,34 @@ build order, but the order can change.
 - [x] Edit settings without touching `config.json` (built; needs checking on Windows)
 - [x] Add/edit/remove spoken command words (built; needs checking on Windows)
 - [x] Add/edit/remove vocabulary, pronunciations and shortcut phrases (built; needs checking on Windows)
-- [ ] Add/edit/remove macros (see milestone 6)
+- [x] Add/edit/remove macros (see milestone 6)
 
-## Milestone 6: voice macros
+## Milestone 6: voice macros (built; needs checking on Windows)
 
-- [ ] Say a command to run a regularly repeated task automatically
-- [ ] Decide what a macro may do (keystrokes, typed text, open a program or file, wait…)
-- [ ] Macro editor in the settings window
-- [ ] Protected macro and command file (see below)
+- [x] Say a command to run a regularly repeated task automatically
+- [x] Macro steps: type text, press keys, open a program/file/web address, wait
+- [x] Macro editor (tray menu → Macros…)
+- [x] Macros obey the command word when it is switched on
+- [ ] Confirm all of the above work on the real PC, including the Windows
+      administrator prompt on first save
 
-### Protecting the command and macro file
+### Protecting the macro file
 
 Goal: nobody can silently change what a spoken command does (e.g. make
 "open Chrome" delete files). Decided: tamper detection plus a passphrase that
 is asked for only when adding or editing macros, never to start or dictate.
 
-- [ ] Keep the file outside the repository so it is never uploaded to GitHub
-      (already true: it lives in `%APPDATA%\Dictation`)
-- [ ] Sign the file whenever it is saved; the passphrase unlocks the signing key
-- [ ] Check the signature at every start, with no passphrase needed
-- [ ] If the check fails: refuse to run any macro and show a clear warning
-- [ ] Ask for the passphrase only to add, edit or delete macros and commands
-- [ ] Store the checking key where changing it needs Windows administrator
-      approval, so an intruder cannot swap in their own key
-- [ ] Install the app itself somewhere that needs administrator approval to modify
-- [ ] Decide what happens if the passphrase is forgotten (e.g. reset wipes all macros)
+- [x] File kept outside the repository (`%APPDATA%\Dictation\macros.json`)
+- [x] File signed whenever it is saved; the passphrase regenerates the signing key
+- [x] Signature checked at every start, with no passphrase needed
+- [x] If the check fails: no macro runs and a clear warning is shown
+- [x] Passphrase asked only to add, edit or delete macros
+- [x] Checking key stored where changing it needs Windows administrator approval
+- [x] Forgotten passphrase: reset wipes all macros
+- [ ] Install the app itself somewhere that needs administrator approval to
+      modify (part of packaging); until then the check could be removed by
+      changing the program's files
+- [ ] Decide whether spoken commands and shortcuts should get the same protection
 
 ## Later / ideas
 
