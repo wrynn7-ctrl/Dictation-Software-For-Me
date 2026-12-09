@@ -250,3 +250,17 @@ def test_settings_warns_when_spoken_punctuation_is_unused(app):
     assert not dialog.spoken_off.isHidden()
     dialog.punctuation.setCurrentIndex(dialog.punctuation.findData("both"))
     assert dialog.spoken_off.isHidden()
+
+
+def test_what_it_heard_export(app, tmp_path):
+    from dictation.dialogs import HeardDialog
+    from PySide6.QtWidgets import QApplication
+    dialog = HeardDialog()
+    dialog.fill([("10:00:02", "Period.", "typed: Period."), ("10:00:01", "Test, comma.", "typed: Test,")])  # newest first
+    expected = ("[10:00:01] heard: Test, comma.\n           did:   typed: Test,\n"
+                "[10:00:02] heard: Period.\n           did:   typed: Period.\n")
+    assert dialog.as_text() == expected  # oldest first, as it happened
+    dialog.copy()
+    assert QApplication.clipboard().text() == expected and "Copied 2" in dialog.status.text()
+    dialog.save(str(tmp_path / "log.txt"))
+    assert (tmp_path / "log.txt").read_text(encoding="utf-8") == expected and "Saved 2" in dialog.status.text()

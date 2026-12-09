@@ -92,7 +92,8 @@ ways it might be heard, separated by `|`. For example a pronunciation rule
 **What it heard.** The tray menu's **What it heard…** shows the last phrases
 exactly as the speech model heard them and what was done with each. Use it
 when a command or macro does not trigger: the phrase must match word for word.
-The list is kept in memory only and never saved.
+**Copy all** and **Save to file…** export the list, for example to send when
+reporting a problem. Otherwise it is kept in memory only and never saved.
 
 "Scratch that" presses Backspace once per character, so it only works properly
 if the cursor is still at the end of what was dictated.

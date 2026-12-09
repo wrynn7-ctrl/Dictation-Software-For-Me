@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QHeaderView, QLabel, QLineEdit, QTableWidget,
-    QTableWidgetItem, QVBoxLayout,
+    QApplication, QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QHeaderView,
+    QLabel, QLineEdit, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
 )
 
 from .settings import _read, _show
@@ -111,14 +111,48 @@ class HeardDialog(QDialog):
         note = QLabel(
             "Newest first; updates as you speak. If a command or macro did not trigger, compare the "
             "\"Heard\" column with its phrase: they must match word for word. You can add what was "
-            "actually heard as an alternative, after a |. Nothing here is saved to disk."
+            "actually heard as an alternative, after a |. Nothing here is saved unless you press Save to file."
         )
         note.setWordWrap(True)
+        self.status = QLabel("")
+        buttons = QHBoxLayout()
+        for label, action in (("Copy all", self.copy), ("Save to file…", self.save)):
+            button = QPushButton(label)
+            button.clicked.connect(action)
+            buttons.addWidget(button)
+        buttons.addWidget(self.status)
+        buttons.addStretch()
         layout = QVBoxLayout(self)
         layout.addWidget(note)
         layout.addWidget(self.table)
+        layout.addLayout(buttons)
+        self._rows = []
+
+    def as_text(self) -> str:
+        """The log as plain text, oldest first, one phrase per block."""
+        lines = [f"[{when}] heard: {transcript}\n           did:   {outcome}"
+                 for when, transcript, outcome in reversed(self._rows)]
+        return "\n".join(lines) + ("\n" if lines else "")
+
+    def copy(self) -> None:
+        QApplication.clipboard().setText(self.as_text())
+        self.status.setText(f"Copied {len(self._rows)} entries.")
+
+    def save(self, path: str | None = None) -> None:
+        if not path:
+            path, _ = QFileDialog.getSaveFileName(self, "Save what it heard", "dictation-heard.txt", "Text files (*.txt)")
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(self.as_text())
+        except OSError as exc:
+            QMessageBox.warning(self, "What it heard", f"Could not save the file:\n{exc}")
+            return
+        self.status.setText(f"Saved {len(self._rows)} entries.")
 
     def fill(self, recent) -> None:
+        self._rows = list(recent)
         self.table.setRowCount(0)
         for when, transcript, outcome in recent:
             row = self.table.rowCount()
