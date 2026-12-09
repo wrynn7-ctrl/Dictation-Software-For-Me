@@ -6,3 +6,9 @@ venv/
 build/
 dist/
 *.egg-info/
+
+# Personal settings, commands and macros must never be committed
+config.json
+commands*.json
+macros*
+*.key

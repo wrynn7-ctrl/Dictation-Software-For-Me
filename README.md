@@ -83,6 +83,8 @@ and after a new paragraph.
 - Windows running as administrator ignore the typing unless this app is also run as administrator.
 - Text appears after you release the hotkey, not while you speak.
 
+See [TODO.md](TODO.md) for what is planned next.
+
 ## Development
 
 ```bash
