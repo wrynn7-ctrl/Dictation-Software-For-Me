@@ -61,9 +61,13 @@ Add to it whenever something is decided.
 - Hardware being considered: MSI Aegis RS2 with RTX 5060 Ti 16 GB, memory to
   be raised to 32 GB. The old GTX 1080 would also work, more slowly.
 
-**Still open**
-- Whether to stop contacting Hugging Face after the first model download.
-- Whether shortcuts and spoken punctuation should get macro-style protection.
+**Network and protection**
+- The app may contact Hugging Face at each start to check the model for
+  updates. Only the model name, IP address and software versions are sent.
+- Shortcuts and spoken punctuation are not passphrase-protected, because they
+  can only type text (including Enter); they cannot open programs or press key
+  combinations. Known limit: typed text plus Enter would run as a command if a
+  command window happened to be in focus.
 
 ## Done
 
@@ -139,11 +143,9 @@ is asked for only when adding or editing macros, never to start or dictate.
 - [ ] Install the app itself somewhere that needs administrator approval to
       modify (part of packaging); until then the check could be removed by
       changing the program's files
-- [ ] Decide whether spoken commands and shortcuts should get the same protection
 
 ## Later / ideas
 
-- [ ] Never contact Hugging Face after the first model download (offline by default)
 - [ ] Package as a single `.exe` installer
 - [ ] Transcribe audio files
 - [ ] Try the NVIDIA Parakeet model as an alternative engine
