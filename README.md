@@ -4,9 +4,9 @@ Local, private speech-to-text for Windows: hold a hotkey, speak, and the text is
 typed into whichever window is active. Transcription runs on your own GPU with
 [faster-whisper](https://github.com/SYSTRAN/faster-whisper); no audio leaves the PC.
 
-**Status: milestone 1** (hotkey → record → transcribe → type). It runs in a
-console window for now; the tray icon, live pause-based dictation, spoken
-commands, vocabulary, corrections and shortcut phrases come in later milestones.
+**Status: milestone 2** (tray app). Live pause-based dictation, vocabulary,
+corrections, shortcut phrases and macros come in later milestones; see
+[TODO.md](TODO.md).
 
 ## Setup (Windows, NVIDIA GPU)
 
@@ -22,19 +22,33 @@ commands, vocabulary, corrections and shortcut phrases come in later milestones.
    ```bash
    pip install -r requirements.txt
    ```
-3. Start it:
+3. Start it by double-clicking **`Dictation.bat`**.
 
-   ```bash
-   python -m dictation
-   ```
+A microphone icon appears in the notification area (on Windows 11 it may be
+under the `^` arrow; drag it onto the taskbar to keep it visible). The first
+start downloads the speech model (about 1.6 GB), during which the icon is amber.
 
-The first start downloads the speech model (about 1.6 GB). When it prints
-"Model ready on CUDA", click into any text field, hold **Ctrl+Shift+Space**,
-speak, and release. Each phrase is also printed in the console with how long it
-took to transcribe. Press Ctrl+C in the console to exit.
+| Icon | Meaning |
+|---|---|
+| Green | On and ready: hold **Ctrl+Shift+Space**, speak, release |
+| Red | Listening |
+| Amber | Loading the model, or transcribing |
+| Grey, struck through | Off, or something went wrong |
 
-If it prints a warning and "Model ready on CPU", the GPU libraries did not
-load; please report the warning text.
+Left-click the icon to turn dictation on or off. Right-click for the menu:
+on/off, hotkey mode, start with Windows, open the settings file or log, and exit.
+While dictation is off the hotkey is released and the microphone is closed.
+
+Problems are shown as a notification and written to
+`%APPDATA%\Dictation\dictation.log`. The log records timings, never what you said.
+
+To run in a console instead, which prints each phrase as it is transcribed:
+
+```bash
+python -m dictation --console
+```
+
+If a notification says the GPU could not be used, the details are in the log.
 
 ## Settings
 
@@ -83,16 +97,15 @@ and after a new paragraph.
 - Windows running as administrator ignore the typing unless this app is also run as administrator.
 - Text appears after you release the hotkey, not while you speak.
 
-See [TODO.md](TODO.md) for what is planned next.
-
 ## Development
 
 ```bash
-pip install pytest numpy
+pip install pytest numpy PySide6-Essentials
 ```
 ```bash
 python -m pytest
 ```
 
 The tests cover the hotkey logic, text clean-up, keystroke generation, audio
-buffering and settings; they run on any OS.
+buffering, settings, the dictation controller and the tray menu, using
+stand-ins for the microphone, model and keyboard; they run on any OS.

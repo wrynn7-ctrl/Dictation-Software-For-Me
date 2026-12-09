@@ -97,3 +97,122 @@ def test_custom_spoken_commands():
 
 def test_auto_punctuation_unchanged():
     assert Formatter("auto").format(" Hello, world. ") == "Hello, world. "
+
+
+# -- controller, with stand-ins for the model, microphone, hotkey and keyboard --
+import time as _time
+
+from dictation import controller as ctl
+from dictation import startup
+
+
+class _FakeRecorder:
+    def __init__(self):
+        self.opened = False
+    def open(self): self.opened = True
+    def close(self): self.opened = False
+    def start(self): pass
+    def stop(self): return np.zeros(16_000, dtype=np.float32)
+
+
+class _FakeEngine:
+    device = "cuda"
+    def transcribe(self, audio): return " Hello, world. "
+
+
+class _Rig:
+    def __init__(self, engine_factory=lambda cfg: _FakeEngine(), **cfg):
+        self.states, self.notices, self.typed, self.listeners = [], [], [], []
+        self.recorder = _FakeRecorder()
+        self.controller = ctl.Controller(
+            config.Config(**cfg), on_state=self.states.append, on_notice=self.notices.append,
+            engine_factory=engine_factory, recorder=self.recorder, typer=self.typed.append,
+            listen=self._listen, beep=lambda freq: None,
+        )
+        self.controller.start()
+
+    def _listen(self, combo, mode, on_action):
+        rig = self
+        class Listener:
+            stopped = False
+            def stop(self): self.stopped = True
+        listener = Listener()
+        listener.mode, listener.press = mode, on_action
+        self.listeners.append(listener)
+        return listener
+
+    def wait(self, state):
+        deadline = _time.time() + 2
+        while self.controller.state != state:
+            assert _time.time() < deadline, f"still {self.controller.state}, wanted {state}"
+            _time.sleep(0.005)
+        _time.sleep(0.02)
+
+
+def test_controller_dictates_and_reports_states():
+    rig = _Rig()
+    rig.wait(ctl.READY)
+    rig.listeners[0].press(START)
+    rig.wait(ctl.RECORDING)
+    rig.listeners[0].press(STOP)
+    rig.wait(ctl.READY)
+    assert rig.typed == ["Hello, world. "]
+    assert rig.states == [ctl.LOADING, ctl.READY, ctl.RECORDING, ctl.TRANSCRIBING, ctl.READY]
+    rig.controller.quit()
+    assert rig.listeners[0].stopped and not rig.recorder.opened and not rig.controller.is_alive()
+
+
+def test_controller_off_on_and_mode_switch():
+    rig = _Rig()
+    rig.wait(ctl.READY)
+    rig.listeners[0].press(START)
+    rig.wait(ctl.RECORDING)
+    rig.controller.set_enabled(False)  # turning off mid-phrase discards it
+    rig.wait(ctl.OFF)
+    assert rig.listeners[0].stopped and not rig.recorder.opened and rig.typed == []
+    rig.controller.set_enabled(True)
+    rig.wait(ctl.READY)
+    rig.controller.set_mode("toggle")
+    deadline = _time.time() + 2
+    while len(rig.listeners) < 3 and _time.time() < deadline:
+        _time.sleep(0.005)
+    assert rig.listeners[1].stopped and rig.listeners[2].mode == "toggle"
+    rig.controller.quit()
+
+
+def test_controller_survives_failures():
+    def broken(cfg): raise RuntimeError("no model")
+    rig = _Rig(engine_factory=broken)
+    rig.wait(ctl.ERROR)
+    assert "no model" in rig.notices[0]
+    rig.controller.quit()
+    assert not rig.controller.is_alive()
+
+    rig = _Rig()
+    rig.wait(ctl.READY)
+    rig.controller._typer = lambda text: (_ for _ in ()).throw(OSError("blocked"))
+    rig.listeners[0].press(START)
+    rig.listeners[0].press(STOP)
+    deadline = _time.time() + 2
+    while not rig.notices and _time.time() < deadline:
+        _time.sleep(0.005)
+    assert "blocked" in rig.notices[0] and rig.controller.state == ctl.READY
+    rig.controller.quit()
+
+
+def test_controller_reports_cpu_fallback():
+    class CpuEngine(_FakeEngine):
+        device = "cpu"
+    rig = _Rig(engine_factory=lambda cfg: CpuEngine())
+    rig.wait(ctl.READY)
+    assert "CPU" in rig.notices[0]
+    rig.controller.quit()
+
+
+def test_startup_command(tmp_path):
+    (tmp_path / "python.exe").touch()
+    launcher = tmp_path / "Dictation.pyw"
+    assert startup.command(str(tmp_path / "python.exe"), launcher) == f'"{tmp_path / "python.exe"}" "{launcher}"'
+    (tmp_path / "pythonw.exe").touch()
+    assert startup.command(str(tmp_path / "python.exe"), launcher) == f'"{tmp_path / "pythonw.exe"}" "{launcher}"'
+    assert startup.LAUNCHER.exists()

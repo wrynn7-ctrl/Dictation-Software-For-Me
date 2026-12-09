@@ -9,12 +9,13 @@ build order, but the order can change.
 - [x] Spoken punctuation mode ("comma", "full stop", "new line"…)
 - [x] Editable list of spoken command words (`spoken_commands` in `config.json`)
 
-## Milestone 2: tray app
+## Milestone 2: tray app (built; needs checking on Windows)
 
-- [ ] Tray icon showing on/off state
-- [ ] Tray menu: turn dictation on/off, switch hold/toggle mode, exit
-- [ ] Run without a console window
-- [ ] Option to start with Windows
+- [x] Tray icon showing on/off state
+- [x] Tray menu: turn dictation on/off, switch hold/toggle mode, exit
+- [x] Run without a console window (`Dictation.bat`)
+- [x] Option to start with Windows
+- [ ] Confirm all of the above work on the real PC
 
 ## Milestone 3: live dictation and spoken commands
 

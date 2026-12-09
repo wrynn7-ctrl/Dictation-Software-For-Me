@@ -1,29 +1,68 @@
-"""Milestone 1: hotkey -> record -> transcribe -> type into the active window."""
+"""Entry point: tray app by default, console mode with --console."""
 from __future__ import annotations
 
 import argparse
-import queue
 import sys
 import time
 from pathlib import Path
 
 from . import config as config_mod
 from . import hotkey
-from .audio import SAMPLE_RATE, Recorder
-from .text import Formatter
 
-MIN_SECONDS = 0.3  # shorter clips are accidental key taps
+MAX_LOG_BYTES = 1_000_000
 
 
-def _beep(freq: int) -> None:
-    import winsound
+def _redirect_output_to_log(config_path: Path) -> Path:
+    """Without a console (pythonw) there is nowhere to print, so write a log file."""
+    log_path = config_path.with_name("dictation.log")
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    mode = "a" if log_path.exists() and log_path.stat().st_size < MAX_LOG_BYTES else "w"
+    sys.stdout = sys.stderr = open(log_path, mode, encoding="utf-8", buffering=1)
+    print(f"--- started {time.strftime('%Y-%m-%d %H:%M:%S')} ---")
+    return log_path
 
-    winsound.Beep(freq, 60)
+
+def _run_console(cfg: config_mod.Config) -> int:
+    from .controller import READY, Controller
+
+    def on_state(state: str) -> None:
+        if state == READY and not on_state.announced:
+            on_state.announced = True
+            verb = "Hold" if cfg.mode == "hold" else "Press"
+            print(f"Ready. {verb} {cfg.hotkey} to dictate. Ctrl+C in this window to exit.")
+
+    on_state.announced = False
+    print(f"Loading model '{cfg.model}' (the first run downloads about 1.6 GB)...")
+    controller = Controller(
+        cfg, on_state=on_state,
+        on_phrase=lambda text, audio_s, took_s: print(f"[{audio_s:.1f}s audio, {took_s:.2f}s to transcribe] {text!r}"),
+    )
+    controller.start()
+    try:
+        while controller.is_alive():
+            time.sleep(0.2)
+    except KeyboardInterrupt:
+        print("\nExiting.")
+        controller.quit()
+    return 0
+
+
+def _report_bad_settings(path: Path, exc: Exception, console: bool) -> None:
+    message = f"There is a mistake in the settings file:\n{path}\n\n{exc}"
+    print(message)
+    if not console:
+        try:
+            from PySide6.QtWidgets import QApplication, QMessageBox
+        except ImportError:
+            return
+        app = QApplication(sys.argv[:1])  # noqa: F841
+        QMessageBox.critical(None, "Dictation", message)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="dictation", description="Local speech-to-text dictation")
     parser.add_argument("--config", type=Path, help="path to config.json")
+    parser.add_argument("--console", action="store_true", help="run in this console instead of the tray")
     parser.add_argument("--list-devices", action="store_true", help="list microphones and exit")
     args = parser.parse_args(argv)
 
@@ -37,58 +76,20 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     path = args.config or config_mod.default_path()
-    cfg = config_mod.load(path)
-    hotkey.parse(cfg.hotkey)  # fail early on a bad hotkey
+    log_path = _redirect_output_to_log(path) if sys.stdout is None else None
+    try:
+        cfg = config_mod.load(path)
+        hotkey.parse(cfg.hotkey)  # fail early on a bad hotkey
+    except ValueError as exc:  # includes invalid JSON
+        _report_bad_settings(path, exc, console=args.console)
+        return 1
     print(f"Settings: {path}")
 
-    from .engine import FasterWhisperEngine
-    from .typer import type_text
-
-    print(f"Loading model '{cfg.model}' (the first run downloads about 1.6 GB)...")
-    engine = FasterWhisperEngine(cfg)
-    print(f"Model ready on {engine.device.upper()}.")
-
-    recorder = Recorder(device=cfg.input_device, keep_open=cfg.keep_mic_open)
-    if cfg.keep_mic_open:
-        recorder.open()
-
-    actions: queue.Queue[str] = queue.Queue()
-    listener = hotkey.listen(cfg.hotkey, cfg.mode, actions.put)
-    verb = "Hold" if cfg.mode == "hold" else "Press"
-    print(f"{verb} {cfg.hotkey} to dictate. Ctrl+C in this window to exit.")
-
-    formatter = Formatter(cfg.punctuation, cfg.spoken_commands)
-    recording = False
+    if args.console:
+        return _run_console(cfg)
     try:
-        while True:
-            try:
-                action = actions.get(timeout=0.2)  # timeout keeps Ctrl+C responsive
-            except queue.Empty:
-                continue
-            if action == hotkey.START and not recording:
-                recorder.start()
-                recording = True
-                if cfg.beep:
-                    _beep(880)
-            elif action == hotkey.STOP and recording:
-                audio = recorder.stop()
-                recording = False
-                if cfg.beep:
-                    _beep(660)
-                seconds = len(audio) / SAMPLE_RATE
-                if seconds < MIN_SECONDS:
-                    continue
-                started = time.perf_counter()
-                text = formatter.format(engine.transcribe(audio))
-                elapsed = time.perf_counter() - started
-                print(f"[{seconds:.1f}s audio, {elapsed:.2f}s to transcribe] {text!r}")
-                try:
-                    type_text(text)
-                except OSError as exc:
-                    print(f"Could not type: {exc}")
-    except KeyboardInterrupt:
-        print("\nExiting.")
-    finally:
-        listener.stop()
-        recorder.close()
-    return 0
+        from .tray import run
+    except ImportError:
+        print("The tray needs PySide6. Run: pip install -r requirements.txt   (or use --console)")
+        return 1
+    return run(cfg, path, log_path)

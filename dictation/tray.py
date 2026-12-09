@@ -1,0 +1,167 @@
+"""System tray icon and menu."""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import QObject, QRectF, Qt, Signal
+from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
+
+from . import config as config_mod
+from . import controller as ctl
+from . import startup
+from .config import Config
+
+COLORS = {
+    ctl.LOADING: "#d98a00", ctl.TRANSCRIBING: "#d98a00",
+    ctl.READY: "#2e9e4f", ctl.RECORDING: "#d92b2b",
+    ctl.OFF: "#7a7a7a", ctl.ERROR: "#7a7a7a",
+}
+
+
+def make_icon(state: str) -> QIcon:
+    """A microphone on a coloured disc; the colour shows the state."""
+    pix = QPixmap(64, 64)
+    pix.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor(COLORS[state]))
+    p.drawEllipse(2, 2, 60, 60)
+    white = QColor("white")
+    p.setBrush(white)
+    p.drawRoundedRect(QRectF(25, 12, 14, 26), 7, 7)  # microphone body
+    pen = QPen(white, 4)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    p.setPen(pen)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.drawArc(QRectF(18, 16, 28, 28), 180 * 16, 180 * 16)  # cradle
+    p.drawLine(32, 44, 32, 51)  # stand
+    p.drawLine(24, 52, 40, 52)
+    if state in (ctl.OFF, ctl.ERROR):
+        p.setPen(QPen(white, 5))
+        p.drawLine(14, 50, 50, 14)  # struck through
+    p.end()
+    return QIcon(pix)
+
+
+def status_text(state: str, cfg: Config) -> str:
+    verb = "hold" if cfg.mode == "hold" else "press"
+    return {
+        ctl.LOADING: "Loading speech model…",
+        ctl.READY: f"On: {verb} {cfg.hotkey} to dictate",
+        ctl.RECORDING: "Listening…",
+        ctl.TRANSCRIBING: "Transcribing…",
+        ctl.OFF: "Off",
+        ctl.ERROR: "Not working (see log)",
+    }[state]
+
+
+class Tray(QObject):
+    state_changed = Signal(str)  # emitted from the dictation thread
+    notice = Signal(str)
+
+    def __init__(self, cfg: Config, config_path: Path, log_path: Path | None, controller_factory=ctl.Controller):
+        super().__init__()
+        self.cfg, self.config_path, self.log_path = cfg, config_path, log_path
+        self.icons = {state: make_icon(state) for state in COLORS}
+        self.tray = QSystemTrayIcon(self.icons[ctl.LOADING])
+        self.menu = QMenu()
+
+        self.status = self.menu.addAction("")
+        self.status.setEnabled(False)
+        self.menu.addSeparator()
+
+        self.enabled = self.menu.addAction("Dictation on")
+        self.enabled.setCheckable(True)
+        self.enabled.triggered.connect(lambda checked: self.controller.set_enabled(checked))
+
+        mode_menu = self.menu.addMenu("Hotkey mode")
+        group = QActionGroup(mode_menu)
+        self.mode_actions = {}
+        for mode, label in (("hold", "Hold to talk"), ("toggle", "Press to start, press to stop")):
+            action = mode_menu.addAction(label)
+            action.setCheckable(True)
+            action.setChecked(cfg.mode == mode)
+            action.triggered.connect(lambda checked, m=mode: self.set_mode(m))
+            group.addAction(action)
+            self.mode_actions[mode] = action
+
+        if sys.platform == "win32":
+            self.autostart = self.menu.addAction("Start with Windows")
+            self.autostart.setCheckable(True)
+            self.autostart.setChecked(startup.is_enabled())
+            self.autostart.triggered.connect(startup.set_enabled)
+
+        self.menu.addSeparator()
+        self.menu.addAction("Open settings file").triggered.connect(lambda: os.startfile(self.config_path))
+        if log_path:
+            self.menu.addAction("Open log").triggered.connect(lambda: os.startfile(self.log_path))
+        self.menu.addSeparator()
+        self.menu.addAction("Exit").triggered.connect(self.exit)
+
+        self.tray.setContextMenu(self.menu)
+        self.tray.activated.connect(self.on_activated)
+        self.state_changed.connect(self.show_state)
+        self.notice.connect(self.show_notice)
+
+        self.controller = controller_factory(
+            cfg, on_state=self.state_changed.emit, on_notice=self.notice.emit,
+            on_phrase=lambda text, audio_s, took_s: print(f"{audio_s:.1f}s audio transcribed in {took_s:.2f}s"),
+        )
+        self.show_state(ctl.LOADING)
+        self.tray.show()
+        self.controller.start()
+
+    def show_state(self, state: str) -> None:
+        text = status_text(state, self.cfg)
+        self.tray.setIcon(self.icons[state])
+        self.tray.setToolTip(f"Dictation: {text}")
+        self.status.setText(text)
+        self.enabled.setChecked(state in (ctl.READY, ctl.RECORDING, ctl.TRANSCRIBING))
+        self.enabled.setEnabled(state != ctl.LOADING)
+
+    def show_notice(self, message: str) -> None:
+        print(message)
+        self.tray.showMessage("Dictation", message, QSystemTrayIcon.MessageIcon.Warning)
+
+    def set_mode(self, mode: str) -> None:
+        self.controller.set_mode(mode)  # updates cfg.mode on the dictation thread
+        saved = config_mod.load(self.config_path)  # keep any hand edits to the file
+        saved.mode = mode
+        config_mod.save(saved, self.config_path)
+
+    def on_activated(self, reason) -> None:
+        if reason == QSystemTrayIcon.ActivationReason.Trigger and self.enabled.isEnabled():  # left click
+            self.controller.set_enabled(not self.enabled.isChecked())
+
+    def exit(self) -> None:
+        self.tray.hide()
+        self.controller.quit()
+        QApplication.quit()
+
+
+def _already_running() -> bool:
+    """Two copies would both react to the hotkey and type everything twice."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+
+    global _mutex  # keep the handle alive for the life of the process
+    _mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "DictationSoftwareSingleInstance")
+    return ctypes.windll.kernel32.GetLastError() == 183  # ERROR_ALREADY_EXISTS
+
+
+def run(cfg: Config, config_path: Path, log_path: Path | None) -> int:
+    app = QApplication(sys.argv[:1])
+    app.setQuitOnLastWindowClosed(False)
+    if _already_running():
+        QMessageBox.information(None, "Dictation", "Dictation is already running. Look for its icon in the notification area.")
+        return 1
+    if not QSystemTrayIcon.isSystemTrayAvailable():
+        QMessageBox.critical(None, "Dictation", "No notification area is available on this system.")
+        return 1
+    tray = Tray(cfg, config_path, log_path)  # noqa: F841 (kept alive by this reference)
+    return app.exec()

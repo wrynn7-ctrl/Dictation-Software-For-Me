@@ -2,6 +2,7 @@ faster-whisper>=1.1
 numpy
 sounddevice
 pynput
+PySide6-Essentials
 # NVIDIA runtime libraries used by faster-whisper on the GPU
 nvidia-cublas-cu12>=12.8; sys_platform == "win32"
 nvidia-cudnn-cu12>=9; sys_platform == "win32"
