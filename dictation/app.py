@@ -90,8 +90,10 @@ def main(argv: list[str] | None = None) -> int:
         return _run_console(cfg)
     try:
         from .tray import run
-    except ImportError:
-        print("The tray needs PySide6. Run: pip install -r requirements.txt   (or use --console)")
+    except ImportError as exc:
+        print(f"The tray could not start: {exc}")
+        print(f"Python in use: {sys.executable}")
+        print("If that is not the project's .venv, activate it first. Otherwise run: pip install -r requirements.txt")
         return 1
     code = run(cfg, path, log_path)
     # End the process outright. Letting Python unwind normally can hang while the
