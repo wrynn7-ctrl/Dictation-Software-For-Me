@@ -7,7 +7,10 @@ pytest.importorskip("PySide6.QtWidgets")  # skipped where Qt cannot load
 
 from PySide6.QtWidgets import QApplication
 
-from dictation import config, controller as ctl, tray
+from PySide6.QtGui import QKeySequence
+from PySide6.QtWidgets import QMessageBox
+
+from dictation import config, controller as ctl, settings, tray
 
 
 class FakeController:
@@ -16,6 +19,7 @@ class FakeController:
     def start(self): self.calls.append("start")
     def set_enabled(self, value): self.calls.append(("enabled", value))
     def set_mode(self, mode): self.calls.append(("mode", mode)); self.cfg.mode = mode
+    def apply_config(self, cfg): self.calls.append(("config", cfg)); self.cfg = cfg
     def quit(self): self.calls.append("quit")
 
 
@@ -52,3 +56,58 @@ def test_tray_menu(app, tmp_path):
 def test_icons_differ_by_state(app):
     images = {s: tray.make_icon(s).pixmap(64, 64).toImage() for s in tray.COLORS}
     assert images[ctl.READY] != images[ctl.RECORDING] != images[ctl.OFF]
+
+
+def test_settings_roundtrip_unchanged(app):
+    cfg = config.Config(hotkey="ctrl+win+f9", input_device="USB Mic, MME", model="my-custom-model", beam_size=3)
+    dialog = settings.SettingsDialog(cfg, microphones=lambda: ["Headset, MME"])
+    assert dialog.new_config() == cfg  # opening and saving changes nothing, incl. hand-set values
+
+
+def test_settings_edit(app):
+    dialog = settings.SettingsDialog(config.Config(), microphones=lambda: ["Headset, MME"])
+    dialog.hotkey.setKeySequence(QKeySequence("Ctrl+Alt+D"))
+    dialog.mode.setCurrentIndex(dialog.mode.findData("toggle"))
+    dialog.punctuation.setCurrentIndex(dialog.punctuation.findData("spoken"))
+    dialog.microphone.setCurrentIndex(dialog.microphone.findData("Headset, MME"))
+    dialog.beep.setChecked(False)
+    dialog._add_command("Open  Paren", "(")
+    dialog.commands.item(0, 1).setText("\\n,")  # user types \n, in the cell
+    dialog.model.setCurrentText("small")
+    cfg = dialog.new_config()
+    assert (cfg.hotkey, cfg.mode, cfg.punctuation, cfg.input_device, cfg.beep, cfg.model) == (
+        "ctrl+alt+d", "toggle", "spoken", "Headset, MME", False, "small")
+    assert cfg.spoken_commands["open paren"] == "(" and cfg.spoken_commands["comma"] == "\n,"
+    assert cfg.spoken_commands["new line"] == "\n"
+
+
+def test_settings_rejects_mistakes(app, monkeypatch):
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda parent, title, text: warnings.append(text))
+    dialog = settings.SettingsDialog(config.Config(), microphones=list)
+    dialog.hotkey.setKeySequence(QKeySequence("Ctrl+Shift+Space"))
+    dialog._add_command("comma", ";")
+    dialog.accept()
+    assert "listed twice" in warnings[-1] and not hasattr(dialog, "saved_config")
+    dialog.commands.removeRow(dialog.commands.rowCount() - 1)
+    dialog._add_command("half done", "")
+    dialog.accept()
+    assert "needs both" in warnings[-1]
+    dialog.commands.removeRow(dialog.commands.rowCount() - 1)
+    dialog.hotkey.clear()
+    dialog.accept()
+    assert "choose a hotkey" in warnings[-1]
+
+
+def test_tray_applies_settings(app, tmp_path):
+    path = tmp_path / "config.json"
+    t = tray.Tray(config.load(path), path, None, controller_factory=FakeController)
+    t.open_settings()
+    dialog = t.settings_dialog
+    dialog.mode.setCurrentIndex(dialog.mode.findData("toggle"))
+    dialog.accept()
+    app.processEvents()
+    assert config.load(path).mode == "toggle" and t.mode_actions["toggle"].isChecked()
+    assert t.controller.calls[-1][0] == "config" and t.cfg.mode == "toggle"
+    assert t.settings_dialog is None
+    t.exit()

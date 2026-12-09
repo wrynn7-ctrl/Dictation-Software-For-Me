@@ -25,7 +25,10 @@ _NAMED_KEYS = {
     "pageup": 0x21, "pagedown": 0x22, "pause": 0x13, "scrolllock": 0x91,
     "capslock": 0x14, "`": 0xC0, "\\": 0xDC,
 }
-_ALIASES = {"control": "ctrl", "windows": "win", "escape": "esc", "return": "enter"}
+_ALIASES = {
+    "control": "ctrl", "windows": "win", "meta": "win", "escape": "esc", "return": "enter",
+    "pgup": "pageup", "pgdown": "pagedown", "del": "delete", "ins": "insert",
+}
 
 
 def parse(combo: str) -> tuple[frozenset[str], int]:

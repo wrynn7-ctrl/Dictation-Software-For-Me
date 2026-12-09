@@ -1,0 +1,228 @@
+"""Settings window."""
+from __future__ import annotations
+
+from dataclasses import replace
+
+from PySide6.QtGui import QKeySequence
+from PySide6.QtWidgets import (
+    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGroupBox, QHBoxLayout,
+    QHeaderView, QKeySequenceEdit, QLabel, QLineEdit, QMessageBox, QPushButton, QTableWidget,
+    QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
+)
+
+from . import hotkey
+from .audio import list_microphones
+from .config import Config
+
+DEFAULT_MIC = "Windows default"
+MODELS = ["large-v3-turbo", "large-v3", "medium", "small", "base"]
+COMPUTE_TYPES = ["float16", "int8_float16", "int8"]
+
+
+def hotkey_to_qt(combo: str) -> QKeySequence:
+    return QKeySequence(combo.lower().replace("win", "meta"))
+
+
+def hotkey_from_qt(sequence: QKeySequence) -> str:
+    text = sequence.toString(QKeySequence.SequenceFormat.PortableText).lower().replace("meta", "win")
+    parts = text.split("+") if text else []
+    order = ["ctrl", "shift", "alt", "win"]  # modifiers first, in the usual order
+    return "+".join(sorted(parts, key=lambda part: order.index(part) if part in order else len(order)))
+
+
+def _show(typed: str) -> str:
+    return typed.replace("\\", "\\\\").replace("\n", "\\n")
+
+
+def _read(shown: str) -> str:
+    out, i = "", 0
+    while i < len(shown):
+        if shown[i] == "\\" and i + 1 < len(shown) and shown[i + 1] in "n\\":
+            out += "\n" if shown[i + 1] == "n" else "\\"
+            i += 2
+        else:
+            out += shown[i]
+            i += 1
+    return out
+
+
+def _combo(options: list[tuple[str, object]], current, editable: bool = False) -> QComboBox:
+    box = QComboBox()
+    box.setEditable(editable)
+    for label, value in options:
+        box.addItem(label, value)
+    index = box.findData(current)
+    if index < 0:  # a value set by hand in the file: keep it selectable
+        box.addItem(str(current), current)
+        index = box.count() - 1
+    box.setCurrentIndex(index)
+    return box
+
+
+class SettingsDialog(QDialog):
+    def __init__(self, cfg: Config, microphones=list_microphones, parent=None):
+        super().__init__(parent)
+        self.cfg = cfg
+        self.setWindowTitle("Dictation settings")
+        self.setMinimumWidth(480)
+
+        tabs = QTabWidget()
+        tabs.addTab(self._general_tab(microphones), "General")
+        tabs.addTab(self._commands_tab(), "Spoken commands")
+        tabs.addTab(self._advanced_tab(), "Advanced")
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(tabs)
+        layout.addWidget(buttons)
+
+    # -- tabs -----------------------------------------------------------------
+    def _general_tab(self, microphones) -> QWidget:
+        cfg = self.cfg
+        self.hotkey = QKeySequenceEdit(hotkey_to_qt(cfg.hotkey))
+        self.hotkey.setMaximumSequenceLength(1)
+        self.mode = _combo([("Hold to talk", "hold"), ("Press to start, press to stop", "toggle")], cfg.mode)
+        self.punctuation = _combo(
+            [("Automatic", "auto"), ("Spoken (say \"comma\", \"full stop\"…)", "spoken")], cfg.punctuation
+        )
+        self.microphone = _combo([(DEFAULT_MIC, None)] + [(name, name) for name in microphones()], cfg.input_device)
+        self.beep = QCheckBox("Play a tone when listening starts and stops")
+        self.beep.setChecked(cfg.beep)
+        self.keep_mic_open = QCheckBox("Keep the microphone open while dictation is on")
+        self.keep_mic_open.setChecked(cfg.keep_mic_open)
+        self.keep_mic_open.setToolTip("Prevents the first word being cut off. Turn off to open the microphone only while you dictate.")
+
+        page = QWidget()
+        form = QFormLayout(page)
+        form.addRow("Hotkey", self.hotkey)
+        hint = QLabel("Click the box and press the keys. Needs one ordinary key, e.g. Ctrl+Shift+Space or F9.")
+        hint.setWordWrap(True)
+        form.addRow("", hint)
+        form.addRow("Hotkey mode", self.mode)
+        form.addRow("Punctuation", self.punctuation)
+        form.addRow("Microphone", self.microphone)
+        form.addRow("", self.beep)
+        form.addRow("", self.keep_mic_open)
+        return page
+
+    def _commands_tab(self) -> QWidget:
+        self.commands = QTableWidget(0, 2)
+        self.commands.setHorizontalHeaderLabels(["When I say", "Type this"])
+        self.commands.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.commands.verticalHeader().hide()
+        for phrase, typed in self.cfg.spoken_commands.items():
+            self._add_command(phrase, typed)
+
+        add = QPushButton("Add")
+        add.clicked.connect(lambda: self._add_command("", "", edit=True))
+        remove = QPushButton("Remove selected")
+        remove.clicked.connect(self._remove_commands)
+        row = QHBoxLayout()
+        row.addWidget(add)
+        row.addWidget(remove)
+        row.addStretch()
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        note = QLabel(
+            "Used when punctuation is set to Spoken. Double-click a cell to change it. "
+            "Type \\n for the Enter key."
+        )
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        layout.addWidget(self.commands)
+        layout.addLayout(row)
+        return page
+
+    def _advanced_tab(self) -> QWidget:
+        cfg = self.cfg
+        self.model = _combo([(m, m) for m in MODELS], cfg.model, editable=True)
+        self.device = _combo([("NVIDIA GPU", "cuda"), ("CPU (slow)", "cpu")], cfg.device)
+        self.compute_type = _combo([(c, c) for c in COMPUTE_TYPES], cfg.compute_type, editable=True)
+        self.language = QLineEdit(cfg.language)
+        self.language.setPlaceholderText("empty = detect automatically")
+
+        box = QGroupBox("Speech model")
+        form = QFormLayout(box)
+        form.addRow("Model", self.model)
+        form.addRow("Run on", self.device)
+        form.addRow("Precision", self.compute_type)
+        form.addRow("Language code", self.language)
+        note = QLabel("Changing the model, device or precision reloads the model, which takes a few seconds. A new model is downloaded the first time it is used.")
+        note.setWordWrap(True)
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.addWidget(box)
+        layout.addWidget(note)
+        layout.addStretch()
+        return page
+
+    # -- spoken commands table ---------------------------------------------------
+    def _add_command(self, phrase: str, typed: str, edit: bool = False) -> None:
+        row = self.commands.rowCount()
+        self.commands.insertRow(row)
+        self.commands.setItem(row, 0, QTableWidgetItem(phrase))
+        self.commands.setItem(row, 1, QTableWidgetItem(_show(typed)))
+        if edit:
+            self.commands.setCurrentCell(row, 0)
+            self.commands.editItem(self.commands.item(row, 0))
+
+    def _remove_commands(self) -> None:
+        for row in sorted({index.row() for index in self.commands.selectedIndexes()}, reverse=True):
+            self.commands.removeRow(row)
+
+    # -- result -------------------------------------------------------------------
+    def new_config(self) -> Config:
+        """Build settings from the window; raises ValueError with a message for the user."""
+        combo = hotkey_from_qt(self.hotkey.keySequence())
+        if not combo:
+            raise ValueError("Please choose a hotkey.")
+        try:
+            hotkey.parse(combo)
+        except ValueError:
+            raise ValueError(
+                f"\"{combo}\" cannot be used as the hotkey. Use one ordinary key, optionally with "
+                "Ctrl, Shift, Alt or Win, for example Ctrl+Shift+Space or F9."
+            ) from None
+
+        commands: dict[str, str] = {}
+        for row in range(self.commands.rowCount()):
+            phrase = " ".join(self.commands.item(row, 0).text().lower().split())
+            typed = _read(self.commands.item(row, 1).text())
+            if not phrase and not typed:
+                continue
+            if not phrase or not typed:
+                raise ValueError(f"Spoken command row {row + 1} needs both a phrase and the text to type.")
+            if phrase in commands:
+                raise ValueError(f"The spoken command \"{phrase}\" is listed twice.")
+            commands[phrase] = typed
+
+        def value(box: QComboBox):
+            if box.isEditable() and box.currentText() != box.itemText(box.currentIndex()):
+                return box.currentText().strip()
+            return box.currentData()
+
+        cfg = replace(
+            self.cfg,
+            hotkey=combo, mode=self.mode.currentData(), punctuation=self.punctuation.currentData(),
+            input_device=self.microphone.currentData(), beep=self.beep.isChecked(),
+            keep_mic_open=self.keep_mic_open.isChecked(), spoken_commands=commands,
+            model=value(self.model), device=self.device.currentData(),
+            compute_type=value(self.compute_type), language=self.language.text().strip(),
+        )
+        if not cfg.model or not cfg.compute_type:
+            raise ValueError("The model and precision cannot be empty.")
+        cfg.validate()
+        return cfg
+
+    def accept(self) -> None:
+        try:
+            self.saved_config = self.new_config()
+        except ValueError as exc:
+            QMessageBox.warning(self, "Dictation settings", str(exc))
+            return
+        super().accept()

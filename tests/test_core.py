@@ -126,7 +126,7 @@ class _Rig:
         self.recorder = _FakeRecorder()
         self.controller = ctl.Controller(
             config.Config(**cfg), on_state=self.states.append, on_notice=self.notices.append,
-            engine_factory=engine_factory, recorder=self.recorder, typer=self.typed.append,
+            engine_factory=engine_factory, recorder_factory=lambda cfg: self.recorder, typer=self.typed.append,
             listen=self._listen, beep=lambda freq: None,
         )
         self.controller.start()
@@ -206,6 +206,35 @@ def test_controller_reports_cpu_fallback():
     rig = _Rig(engine_factory=lambda cfg: CpuEngine())
     rig.wait(ctl.READY)
     assert "CPU" in rig.notices[0]
+    rig.controller.quit()
+
+
+def test_controller_applies_new_settings():
+    loads = []
+    rig = _Rig(engine_factory=lambda cfg: loads.append(cfg.model) or _FakeEngine())
+    rig.wait(ctl.READY)
+    rig.controller.apply_config(config.Config(punctuation="spoken", mode="toggle"))
+    deadline = _time.time() + 2
+    while len(rig.listeners) < 2 and _time.time() < deadline:
+        _time.sleep(0.005)
+    rig.wait(ctl.READY)
+    assert loads == ["large-v3-turbo"]  # same model: not reloaded
+    assert rig.listeners[0].stopped and rig.listeners[1].mode == "toggle"
+    rig.listeners[1].press(START)
+    rig.listeners[1].press(STOP)
+    deadline = _time.time() + 2
+    while not rig.typed and _time.time() < deadline:
+        _time.sleep(0.005)
+    assert rig.typed == ["Hello world "]  # spoken mode drops automatic punctuation
+
+    rig.controller.set_enabled(False)
+    rig.wait(ctl.OFF)
+    rig.controller.apply_config(config.Config(model="small"))
+    deadline = _time.time() + 2
+    while len(loads) < 2 and _time.time() < deadline:
+        _time.sleep(0.005)
+    rig.wait(ctl.OFF)  # stays off after a settings change
+    assert loads == ["large-v3-turbo", "small"]
     rig.controller.quit()
 
 

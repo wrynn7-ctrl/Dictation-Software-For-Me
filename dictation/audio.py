@@ -71,3 +71,20 @@ class Recorder:
         if not chunks:
             return np.zeros(0, dtype=np.float32)
         return np.concatenate(chunks)
+
+
+def list_microphones() -> list[str]:
+    """Names usable as `input_device`, for Windows' default audio system only
+    (each microphone otherwise appears once per audio system)."""
+    try:
+        import sounddevice as sd
+
+        api_index = sd.default.hostapi
+        api_name = sd.query_hostapis(api_index)["name"]
+        return [
+            f"{d['name']}, {api_name}"
+            for d in sd.query_devices()
+            if d["max_input_channels"] > 0 and d["hostapi"] == api_index
+        ]
+    except Exception:
+        return []

@@ -66,6 +66,7 @@ class Tray(QObject):
     def __init__(self, cfg: Config, config_path: Path, log_path: Path | None, controller_factory=ctl.Controller):
         super().__init__()
         self.cfg, self.config_path, self.log_path = cfg, config_path, log_path
+        self.settings_dialog = None
         self.icons = {state: make_icon(state) for state in COLORS}
         self.tray = QSystemTrayIcon(self.icons[ctl.LOADING])
         self.menu = QMenu()
@@ -96,6 +97,7 @@ class Tray(QObject):
             self.autostart.triggered.connect(startup.set_enabled)
 
         self.menu.addSeparator()
+        self.menu.addAction("Settings…").triggered.connect(self.open_settings)
         self.menu.addAction("Open settings file").triggered.connect(lambda: os.startfile(self.config_path))
         if log_path:
             self.menu.addAction("Open log").triggered.connect(lambda: os.startfile(self.log_path))
@@ -132,6 +134,36 @@ class Tray(QObject):
         saved = config_mod.load(self.config_path)  # keep any hand edits to the file
         saved.mode = mode
         config_mod.save(saved, self.config_path)
+
+    def open_settings(self) -> None:
+        from .settings import SettingsDialog
+
+        if self.settings_dialog is not None:  # already open: bring it forward
+            self.settings_dialog.raise_()
+            self.settings_dialog.activateWindow()
+            return
+        try:
+            current = config_mod.load(self.config_path)  # picks up any hand edits
+        except ValueError as exc:
+            self.show_notice(f"The settings file has a mistake and was not loaded: {exc}")
+            current = self.cfg
+        dialog = self.settings_dialog = SettingsDialog(current)
+        dialog.setWindowIcon(self.icons[ctl.READY])
+        dialog.accepted.connect(lambda: self.apply_settings(dialog.saved_config))
+        dialog.finished.connect(self._settings_closed)
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
+
+    def _settings_closed(self) -> None:
+        self.settings_dialog.deleteLater()
+        self.settings_dialog = None
+
+    def apply_settings(self, cfg: Config) -> None:
+        config_mod.save(cfg, self.config_path)
+        self.cfg = cfg
+        self.mode_actions[cfg.mode].setChecked(True)
+        self.controller.apply_config(cfg)
 
     def on_activated(self, reason) -> None:
         if reason == QSystemTrayIcon.ActivationReason.Trigger and self.enabled.isEnabled():  # left click

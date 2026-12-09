@@ -50,7 +50,9 @@ class Controller:
         on_notice: Callable[[str], None] = print,
         on_phrase: Callable[[str, float, float], None] = lambda text, audio_s, took_s: None,
         engine_factory: Callable[[Config], object] = _default_engine,
-        recorder=None,
+        recorder_factory: Callable[[Config], object] = lambda cfg: Recorder(
+            device=cfg.input_device, keep_open=cfg.keep_mic_open
+        ),
         typer: Callable[[str], None] = _default_typer,
         listen=hotkey.listen,
         beep: Callable[[int], None] = _default_beep,
@@ -59,7 +61,8 @@ class Controller:
         self.state = LOADING
         self._on_state, self._on_notice, self._on_phrase = on_state, on_notice, on_phrase
         self._engine_factory, self._typer, self._listen, self._beep = engine_factory, typer, listen, beep
-        self._recorder = recorder or Recorder(device=cfg.input_device, keep_open=cfg.keep_mic_open)
+        self._recorder_factory = recorder_factory
+        self._recorder = recorder_factory(cfg)
         self._formatter = Formatter(cfg.punctuation, cfg.spoken_commands)
         self._commands: queue.Queue[tuple] = queue.Queue()
         self._thread = threading.Thread(target=self._run, name="dictation", daemon=True)
@@ -77,6 +80,10 @@ class Controller:
     def set_mode(self, mode: str) -> None:
         self._commands.put(("mode", mode))
 
+    def apply_config(self, cfg: Config) -> None:
+        """Switch to new settings; the model is reloaded only if it changed."""
+        self._commands.put(("config", cfg))
+
     def quit(self, timeout: float | None = 5.0) -> None:
         self._commands.put(("quit",))
         if self._thread.is_alive():
@@ -91,33 +98,57 @@ class Controller:
         self._on_state(state)
 
     def _run(self) -> None:
-        self._set(LOADING)
-        try:
-            self._engine = self._engine_factory(self.cfg)
-        except Exception as exc:
-            self._on_notice(f"Could not load the speech model: {exc}")
-            self._set(ERROR)
-        else:
-            device = getattr(self._engine, "device", self.cfg.device)
-            if device != self.cfg.device:
-                self._on_notice("The GPU could not be used; running on the CPU, which is much slower. See the log.")
+        if self._load_engine():
             self._enable()
 
         while True:
             command = self._commands.get()
             if command[0] == "quit":
                 break
-            if self._engine is None:
-                continue  # model failed to load; only quitting is possible
+            if self._engine is None and command[0] != "config":
+                continue  # model failed to load; only new settings or quitting can help
             try:
                 self._handle(command)
             except Exception as exc:
                 self._on_notice(f"Dictation error: {exc}")
         self._disable()
 
+    def _load_engine(self) -> bool:
+        self._set(LOADING)
+        self._engine = None
+        try:
+            self._engine = self._engine_factory(self.cfg)
+        except Exception as exc:
+            self._on_notice(f"Could not load the speech model: {exc}")
+            self._set(ERROR)
+            return False
+        device = getattr(self._engine, "device", self.cfg.device)
+        if device != self.cfg.device:
+            self._on_notice("The GPU could not be used; running on the CPU, which is much slower. See the log.")
+        return True
+
+    def _apply_config(self, cfg: Config) -> None:
+        old, was_off = self.cfg, self.state == OFF
+        self._disable()
+        self.cfg = cfg
+        self._formatter = Formatter(cfg.punctuation, cfg.spoken_commands)
+        self._recorder = self._recorder_factory(cfg)
+        model_changed = (old.model, old.device, old.compute_type) != (cfg.model, cfg.device, cfg.compute_type)
+        if self._engine is None or model_changed:
+            if not self._load_engine():
+                return
+        elif hasattr(self._engine, "cfg"):
+            self._engine.cfg = cfg  # language, punctuation hint
+        if was_off:
+            self._set(OFF)
+        else:
+            self._enable()
+
     def _handle(self, command: tuple) -> None:
         kind = command[0]
-        if kind == "enable":
+        if kind == "config":
+            self._apply_config(command[1])
+        elif kind == "enable":
             if command[1] and self.state in (OFF, ERROR):
                 self._enable()
             elif not command[1] and self.state not in (OFF, ERROR):

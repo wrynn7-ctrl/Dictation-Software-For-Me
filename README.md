@@ -36,7 +36,7 @@ start downloads the speech model (about 1.6 GB), during which the icon is amber.
 | Grey, struck through | Off, or something went wrong |
 
 Left-click the icon to turn dictation on or off. Right-click for the menu:
-on/off, hotkey mode, start with Windows, open the settings file or log, and exit.
+on/off, hotkey mode, start with Windows, settings, open the log, and exit.
 While dictation is off the hotkey is released and the microphone is closed.
 
 Problems are shown as a notification and written to
@@ -52,7 +52,11 @@ If a notification says the GPU could not be used, the details are in the log.
 
 ## Settings
 
-Settings live in `%APPDATA%\Dictation\config.json`, created on first run.
+Right-click the tray icon and choose **Settings…**. Changes apply as soon as
+you press Save; no restart is needed.
+
+The settings are stored in `%APPDATA%\Dictation\config.json`, created on first
+run, which can also be edited by hand (restart the app afterwards):
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -69,8 +73,8 @@ Settings live in `%APPDATA%\Dictation\config.json`, created on first run.
 ## Spoken punctuation
 
 With `"punctuation": "spoken"` nothing is punctuated unless you say it. The
-phrases are listed under `spoken_commands` in `config.json`, and you can add,
-change or remove them there (restart the app afterwards). The defaults are
+phrases are on the **Spoken commands** tab of the settings window, where you
+can add, change or remove them (in `config.json` they are under `spoken_commands`). The defaults are
 "comma", "full stop", "question mark", "exclamation point" / "exclamation mark",
 "colon", "semicolon", "new line" and "new paragraph".
 
