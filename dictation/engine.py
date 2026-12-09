@@ -16,19 +16,51 @@ class Engine(Protocol):
         """Transcribe 16 kHz mono float32 audio to text."""
 
 
-def _add_nvidia_dlls() -> None:
-    """Make the pip-installed NVIDIA libraries (cuBLAS, cuDNN) loadable on Windows."""
+_PRELOAD = ("cublasLt64_12.dll", "cublas64_12.dll", "cudnn64_9.dll")  # dependency order
+
+
+def _add_nvidia_dlls() -> list[Path]:
+    """Make the pip-installed NVIDIA libraries (cuBLAS, cuDNN) loadable on Windows.
+
+    Returns the folders found, so a failure can say whether they are missing.
+    """
     if sys.platform != "win32":
-        return
-    for site in map(Path, sys.path):
-        for bin_dir in site.glob("nvidia/*/bin"):
-            os.add_dll_directory(str(bin_dir))
-            os.environ["PATH"] = f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}"
+        return []
+    import ctypes
+
+    dirs = [d for site in map(Path, sys.path) for d in site.glob("nvidia/*/bin")]
+    for bin_dir in dirs:
+        os.add_dll_directory(str(bin_dir))
+        os.environ["PATH"] = f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}"
+    # Loading by full path makes later lookups by bare name succeed regardless
+    # of how Windows is configured to search for DLLs.
+    for name in _PRELOAD:
+        for bin_dir in dirs:
+            if (bin_dir / name).exists():
+                try:
+                    ctypes.WinDLL(str(bin_dir / name))
+                except OSError as exc:
+                    print(f"WARNING: found {bin_dir / name} but could not load it: {exc}")
+                break
+    return dirs
+
+
+def _gpu_help(dirs: list[Path]) -> str:
+    if sys.platform != "win32":
+        return ""
+    if not dirs:
+        return (
+            "         The NVIDIA libraries are not installed in this Python environment"
+            f" ({sys.prefix}).\n"
+            "         Activate the .venv and run: pip install -r requirements.txt\n"
+        )
+    found = ", ".join(str(d) for d in dirs)
+    return f"         NVIDIA library folders found: {found}\n"
 
 
 class FasterWhisperEngine:
     def __init__(self, cfg: Config):
-        _add_nvidia_dlls()
+        dll_dirs = _add_nvidia_dlls()
         from faster_whisper import WhisperModel
 
         self.cfg = cfg
@@ -39,7 +71,10 @@ class FasterWhisperEngine:
         except Exception as exc:
             if cfg.device == "cpu":
                 raise
-            print(f"WARNING: could not use the GPU ({exc}).\n         Falling back to the CPU, which is much slower.")
+            print(
+                f"WARNING: could not use the GPU ({exc}).\n{_gpu_help(dll_dirs)}"
+                "         Falling back to the CPU, which is much slower."
+            )
             self.device = "cpu"
             self.model = WhisperModel(cfg.model, device="cpu", compute_type="int8")
 
