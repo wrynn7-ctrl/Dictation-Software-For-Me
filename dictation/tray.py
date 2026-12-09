@@ -5,13 +5,14 @@ import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QRectF, Qt, Signal
+from PySide6.QtCore import QObject, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
 from . import config as config_mod
 from . import controller as ctl
 from . import startup
+from . import winfocus
 from .config import Config
 
 COLORS = {
@@ -76,6 +77,7 @@ def status_text(state: str, cfg: Config) -> str:
 class Tray(QObject):
     state_changed = Signal(str)  # emitted from the dictation thread
     notice = Signal(str)
+    request = Signal(str, str)  # a voice command that needs a pop-up box
 
     def __init__(self, cfg: Config, config_path: Path, log_path: Path | None, controller_factory=ctl.Controller):
         super().__init__()
@@ -122,9 +124,12 @@ class Tray(QObject):
         self.tray.activated.connect(self.on_activated)
         self.state_changed.connect(self.show_state)
         self.notice.connect(self.show_notice)
+        self.request.connect(self.handle_request)
+        self.popup = None
 
         self.controller = controller_factory(
             cfg, on_state=self.state_changed.emit, on_notice=self.notice.emit,
+            on_request=self.request.emit,
             on_phrase=lambda text, audio_s, took_s: print(f"{audio_s:.1f}s audio transcribed in {took_s:.2f}s"),
         )
         self.show_state(ctl.LOADING)
@@ -178,6 +183,48 @@ class Tray(QObject):
         self.cfg = cfg
         self.mode_actions[cfg.mode].setChecked(True)
         self.controller.apply_config(cfg)
+
+    # -- "correct that" and "add word" ------------------------------------------------
+    def handle_request(self, kind: str, last_typed: str) -> None:
+        from .dialogs import AddWordDialog, CorrectionDialog
+
+        target = winfocus.foreground()  # the window being dictated into
+        popup = self.popup = CorrectionDialog(last_typed) if kind == "correct" else AddWordDialog()
+        popup.setWindowIcon(self.icons[ctl.READY])
+        popup.finished.connect(lambda result: self._request_done(kind, popup, last_typed, target, bool(result)))
+        popup.show()
+        winfocus.focus(int(popup.winId()))
+        popup.activateWindow()
+
+    def _request_done(self, kind: str, popup, last_typed: str, target, saved: bool) -> None:
+        self.popup = None
+        popup.deleteLater()
+        winfocus.focus(target)
+        if not saved:
+            self.controller.resume()
+            return
+        if kind == "correct":
+            rule, new_text = popup.rule(), popup.text()
+            if rule:
+                self.learn(replacement=rule)
+            # Give Windows a moment to hand the keyboard back before typing the fix.
+            QTimer.singleShot(200, lambda: (self.controller.correct(last_typed, new_text), self.controller.resume()))
+        else:
+            word, sounds_like = popup.result_word()
+            self.learn(word=word, replacement=(sounds_like, word) if sounds_like else None)
+            self.controller.resume()
+
+    def learn(self, word: str | None = None, replacement: tuple[str, str] | None = None) -> None:
+        """Add to the vocabulary and/or the pronunciation rules, and use them at once."""
+        try:
+            cfg = config_mod.load(self.config_path)
+        except ValueError:
+            cfg = self.cfg
+        if word and word not in cfg.vocabulary:
+            cfg.vocabulary.append(word)
+        if replacement:
+            cfg.replacements[replacement[0]] = replacement[1]
+        self.apply_settings(cfg)
 
     def on_activated(self, reason) -> None:
         if reason == QSystemTrayIcon.ActivationReason.Trigger and self.enabled.isEnabled():  # left click

@@ -21,6 +21,8 @@ DEFAULT_VOICE_COMMANDS = {
     "sleep": "go to sleep",  # keep listening but type nothing until woken
     "wake": "wake up",
     "stop": "stop listening",  # close the microphone
+    "correct": "correct that",  # open a box to fix the last phrase
+    "add_word": "add word",  # open a box to teach a new word
 }
 
 _NO_SPACE_BEFORE = set(",.;:!?)]}\n")
@@ -47,6 +49,69 @@ def match_command(transcript: str, commands: dict[str, str]) -> str | None:
     return None
 
 
+def _edges(token: str) -> tuple[str, str]:
+    """Punctuation before the first and after the last letter or digit of a token."""
+    first = next((i for i, c in enumerate(token) if c.isalnum()), len(token))
+    last = next((i for i in range(len(token) - 1, -1, -1) if token[i].isalnum()), -1)
+    return token[:first], token[last + 1:]
+
+
+def replace_phrases(text: str, rules: dict[str, str]) -> str:
+    """Replace each occurrence of a rule's phrase (as heard) with its text.
+
+    Matching ignores capitals and punctuation and only matches whole words.
+    Serves both "heard as X, write Y" rules and shortcut phrases.
+    """
+    table = {normalize(heard): written for heard, written in rules.items() if normalize(heard) and written}
+    if not table:
+        return text
+    longest = max(len(key.split()) for key in table)
+    tokens, out, i = text.split(), [], 0
+    while i < len(tokens):
+        for n in range(min(longest, len(tokens) - i), 0, -1):  # longest phrase first
+            heard = " ".join(filter(None, (normalize(t) for t in tokens[i:i + n])))
+            written = table.get(heard)
+            if written is not None:
+                break
+        if written is None:
+            out.append(tokens[i])
+            i += 1
+            continue
+        lead, _ = _edges(tokens[i])
+        _, trail = _edges(tokens[i + n - 1])
+        if written[-1] in _TRAILING:  # the replacement brings its own punctuation
+            trail = trail.lstrip(_TRAILING)
+        sentence_start = i == 0 or out[-1][-1] in ".!?"
+        was_capital = tokens[i][len(lead):len(lead) + 1].isupper()
+        if sentence_start and was_capital and written[0].islower():
+            written = written[0].upper() + written[1:]
+        out.append(lead + written + trail)
+        i += n
+    return " ".join(out)
+
+
+def derive_rule(heard_text: str, corrected_text: str) -> tuple[str, str] | None:
+    """If a correction changed one run of words, return (heard, written) for it."""
+    import difflib
+
+    old, new = heard_text.split(), corrected_text.split()
+    changes = [op for op in difflib.SequenceMatcher(a=old, b=new, autojunk=False).get_opcodes() if op[0] != "equal"]
+    if len(changes) != 1 or changes[0][0] != "replace":
+        return None
+    _, a1, a2, b1, b2 = changes[0]
+    heard = normalize(" ".join(old[a1:a2]))
+    written = " ".join(new[b1:b2])
+    lead, trail = _edges(written)
+    old_lead, old_trail = _edges(" ".join(old[a1:a2]))
+    if trail and trail == old_trail:  # punctuation that was already there is not part of the fix
+        written = written[:len(written) - len(trail)]
+    if lead and lead == old_lead:
+        written = written[len(lead):]
+    if not heard or not written or heard == written:
+        return None
+    return heard, written
+
+
 def prepare(transcript: str) -> str:
     """Automatic punctuation: type the model's text as is ('' if nothing usable)."""
     text = " ".join(transcript.split())
@@ -66,10 +131,23 @@ def _uncapitalize(word: str) -> str:
 class Formatter:
     """Turns transcripts into text to type, remembering state between phrases."""
 
-    def __init__(self, punctuation: str = "auto", commands: dict[str, str] | None = None):
+    def __init__(
+        self,
+        punctuation: str = "auto",
+        commands: dict[str, str] | None = None,
+        shortcuts: dict[str, str] | None = None,
+        replacements: dict[str, str] | None = None,
+    ):
         self.punctuation = punctuation
+        self._shortcuts = shortcuts or {}
+        self._replacements = replacements or {}
         commands = DEFAULT_SPOKEN if commands is None else commands
-        self._commands = {tuple(phrase.lower().split()): typed for phrase, typed in commands.items() if phrase.strip()}
+        # Spoken mode: punctuation words and shortcut phrases are found in one pass.
+        self._commands = {
+            tuple(normalize(phrase).split()): typed
+            for phrase, typed in {**self._shortcuts, **commands}.items()
+            if normalize(phrase) and typed
+        }
         self._max_words = max(map(len, self._commands), default=1)
         self._capitalize_next = True
 
@@ -82,7 +160,9 @@ class Formatter:
 
     def format(self, transcript: str) -> str:
         if self.punctuation == "auto":
-            return prepare(transcript)
+            text = replace_phrases(" ".join(transcript.split()), self._replacements)
+            text = replace_phrases(text, self._shortcuts)
+            return text + " " if text else ""
         return self._spoken(transcript)
 
     def _spoken(self, transcript: str) -> str:
@@ -96,13 +176,14 @@ class Formatter:
                 sentence_start = False
             if any(c in ".!?…" for c in raw[len(word):]):
                 sentence_start = True
+        words = replace_phrases(" ".join(words), self._replacements).split()
 
-        # 2. Replace spoken punctuation and build the text.
+        # 2. Replace spoken punctuation and shortcut phrases, and build the text.
         out = ""
         i = 0
         while i < len(words):
             for n in range(min(self._max_words, len(words) - i), 0, -1):  # longest phrase first
-                symbol = self._commands.get(tuple(w.lower() for w in words[i:i + n]))
+                symbol = self._commands.get(tuple(normalize(w) for w in words[i:i + n]))
                 if symbol is not None:
                     break
             if symbol is not None:
@@ -111,6 +192,8 @@ class Formatter:
                 out += symbol + ("" if symbol[-1:] in _NO_SPACE_AFTER else " ")
                 if symbol.endswith((".", "?", "!", "\n\n")):
                     self._capitalize_next = True
+                elif any(c.isalnum() for c in symbol):  # a shortcut's text counts as words
+                    self._capitalize_next = False
                 i += n
                 continue
             word = words[i]

@@ -25,22 +25,23 @@ build order, but the order can change.
 - [x] Voice command phrases editable in the settings window
 - [ ] Confirm all of the above work on the real PC
 
-## Milestone 4: vocabulary, corrections and shortcut phrases
+## Milestone 4: vocabulary, corrections and shortcut phrases (built; needs checking on Windows)
 
-- [ ] Custom word list that biases the model toward your names and jargon
-- [ ] "Correct that": fix the last phrase and remember the fix
-- [ ] "Add word" by voice
-- [ ] Shortcut phrases (plain text expansions): say a short trigger, the full
-      user-defined text is typed. Build these first in this milestone
-- [ ] Pronunciations: "sounds like X → write Y" rules
-  - e.g. always write "EMDR" as the letters
-  - names whose spelling does not match how they are said
+- [x] Shortcut phrases (plain text expansions): say a short trigger, the full
+      user-defined text is typed
+- [x] Custom word list that biases the model toward your names and jargon
+- [x] "Correct that": fix the last phrase and optionally remember the fix
+- [x] "Add word" by voice
+- [x] Pronunciations: "sounds like X → write Y" rules
+- [x] Settings tabs for shortcuts, vocabulary and pronunciations
+- [ ] Confirm all of the above work on the real PC
+- [ ] Decide whether "remember this fix" should be ticked by default
 
 ## Milestone 5: settings window (GUI)
 
 - [x] Edit settings without touching `config.json` (built; needs checking on Windows)
 - [x] Add/edit/remove spoken command words (built; needs checking on Windows)
-- [ ] Add/edit/remove vocabulary, pronunciations and shortcut phrases
+- [x] Add/edit/remove vocabulary, pronunciations and shortcut phrases (built; needs checking on Windows)
 - [ ] Add/edit/remove macros (see milestone 6)
 
 ## Milestone 6: voice macros

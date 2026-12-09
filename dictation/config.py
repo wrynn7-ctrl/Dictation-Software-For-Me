@@ -29,6 +29,12 @@ class Config:
     spoken_commands: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_SPOKEN))
     # Voice command -> phrase that triggers it ("" turns that command off).
     voice_commands: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_VOICE_COMMANDS))
+    # Shortcut phrase -> the longer text typed in its place.
+    shortcuts: dict[str, str] = field(default_factory=dict)
+    # Names and jargon the speech model should listen out for.
+    vocabulary: list[str] = field(default_factory=list)
+    # "Heard as" -> "write as": pronunciations and remembered corrections.
+    replacements: dict[str, str] = field(default_factory=dict)
     input_device: str | int | None = None  # None = Windows default microphone
     keep_mic_open: bool = True  # avoids clipping the first word
     beep: bool = True
@@ -58,7 +64,9 @@ def load(path: Path | None = None) -> Config:
     known = {f.name for f in fields(Config)}
     cfg = Config(**{k: v for k, v in data.items() if k in known})
     cfg.validate()
-    if known - data.keys():  # settings added by a newer version: show them in the file
+    # Voice commands added by a newer version get their default phrase.
+    cfg.voice_commands = {**DEFAULT_VOICE_COMMANDS, **cfg.voice_commands}
+    if known - data.keys() or cfg.voice_commands != data.get("voice_commands"):  # settings added by a newer version: show them in the file
         save(cfg, path)
     return cfg
 

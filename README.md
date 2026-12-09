@@ -4,9 +4,8 @@ Local, private speech-to-text for Windows: hold a hotkey, speak, and the text is
 typed into whichever window is active. Transcription runs on your own GPU with
 [faster-whisper](https://github.com/SYSTRAN/faster-whisper); no audio leaves the PC.
 
-**Status: milestone 3** (continuous dictation and voice commands).
-Vocabulary, corrections, shortcut phrases and macros come in later milestones;
-see [TODO.md](TODO.md).
+**Status: milestone 4** (shortcut phrases, vocabulary, pronunciations and
+corrections). Macros and the home server come later; see [TODO.md](TODO.md).
 
 ## Setup (Windows, NVIDIA GPU)
 
@@ -76,12 +75,50 @@ instead of typed. The phrases can be changed, or switched off, on the
 | "go to sleep" | Continuous mode: keeps listening but types nothing |
 | "wake up" | Starts typing again |
 | "stop listening" | Continuous mode: closes the microphone; press the hotkey to resume |
+| "correct that" | Opens a box to fix the last phrase (see Corrections) |
+| "add word" | Opens a box to teach a new word (see Vocabulary) |
 
 "Scratch that" presses Backspace once per character, so it only works properly
 if the cursor is still at the end of what was dictated.
 
 While asleep, speech is still transcribed on your PC to listen for the wake
 phrase, but nothing is typed or kept.
+
+## Shortcut phrases
+
+On the **Shortcuts** tab, pair a short phrase with the full text it stands for.
+Say the phrase, in any mode and anywhere in a sentence, and the full text is
+typed in its place. For example "location statement" →
+"Client verified to be at home, provider provided treatment in a private office."
+
+Matching ignores capitals and punctuation but the words must match exactly, so
+choose phrases the model hears reliably and that you would not say otherwise.
+"Scratch that" removes a whole expansion in one go.
+
+## Vocabulary and pronunciations
+
+The **Vocabulary** tab has two parts:
+
+- **Words to listen out for**: names and jargon, spelled as they should be
+  written. The speech model is nudged toward them when it hears something
+  similar. Keep the list short.
+- **Pronunciations and fixes**: "when it hears X, write Y" rules, applied to
+  everything dictated. Use these for words not said the way they are spelled
+  ("shavon" → "Siobhan") or that should always be written a certain way
+  ("e m d r" → "EMDR").
+
+Saying "add word" opens a small box that adds to both at once.
+
+## Corrections
+
+Say "correct that" straight after a phrase comes out wrong. A box opens with
+the phrase; fix it and press Enter, and the text in your document is replaced.
+If you changed a single word or run of words, a tick box offers to remember it
+as a pronunciation rule; it is off by default so that one-off fixes such as
+"there" → "their" do not become permanent.
+
+Dictation is paused while the box is open. As with "scratch that", the
+replacement only works if the cursor is still at the end of the phrase.
 
 ## Settings
 

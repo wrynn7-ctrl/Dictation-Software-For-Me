@@ -14,12 +14,14 @@ from dictation import config, controller as ctl, settings, tray
 
 
 class FakeController:
-    def __init__(self, cfg, on_state, on_notice, on_phrase):
+    def __init__(self, cfg, on_state, on_notice, on_phrase, on_request):
         self.cfg, self.on_state, self.calls = cfg, on_state, []
     def start(self): self.calls.append("start")
     def set_enabled(self, value): self.calls.append(("enabled", value))
     def set_mode(self, mode): self.calls.append(("mode", mode)); self.cfg.mode = mode
     def apply_config(self, cfg): self.calls.append(("config", cfg)); self.cfg = cfg
+    def correct(self, old, new): self.calls.append(("correct", old, new))
+    def resume(self): self.calls.append("resume")
     def quit(self): self.calls.append("quit")
 
 
@@ -133,3 +135,73 @@ def test_status_text_for_new_states():
     cfg = config.Config(mode="continuous")
     assert "start listening" in tray.status_text(ctl.READY, cfg)
     assert tray.status_text(ctl.SLEEPING, cfg) == 'Asleep: say "wake up"'
+
+
+def test_settings_shortcuts_and_vocabulary(app):
+    start = config.Config(shortcuts={"location statement": "Client at home.\nPrivate office."},
+                          vocabulary=["EMDR"], replacements={"shavon": "Siobhan"})
+    dialog = settings.SettingsDialog(start, microphones=list)
+    assert dialog.new_config() == start  # shown and read back unchanged, including the line break
+    dialog.shortcuts.add("No  Risk", "No SI/HI.")
+    dialog.replacements.add("e m d r", "EMDR")
+    dialog.vocabulary.setPlainText("EMDR\n Siobhan \n\nEMDR")
+    cfg = dialog.new_config()
+    assert cfg.shortcuts["no risk"] == "No SI/HI." and cfg.replacements["e m d r"] == "EMDR"
+    assert cfg.vocabulary == ["EMDR", "Siobhan"]
+    dialog.shortcuts.add("comma", "clash with spoken punctuation")
+    with pytest.raises(ValueError, match="both a shortcut"):
+        dialog.new_config()
+
+
+def _wait_for(app, condition):
+    import time
+    deadline = time.time() + 2
+    while not condition():
+        assert time.time() < deadline, "timed out"
+        app.processEvents()
+        time.sleep(0.01)
+
+
+def test_correct_that_popup(app, tmp_path):
+    from dictation import dialogs
+    path = tmp_path / "config.json"
+    t = tray.Tray(config.load(path), path, None, controller_factory=FakeController)
+    t.handle_request("correct", "I saw shavon today. ")
+    popup = t.popup
+    assert isinstance(popup, dialogs.CorrectionDialog) and popup.edit.text() == "I saw shavon today."
+    assert popup.remember.isHidden()
+    popup.edit.setText("I saw Siobhan today.")
+    assert not popup.remember.isHidden() and '"Siobhan" when it hears "shavon"' in popup.remember.text()
+    popup.remember.setChecked(True)
+    popup.accept()
+    _wait_for(app, lambda: t.controller.calls[-1] == "resume")
+    assert ("correct", "I saw shavon today. ", "I saw Siobhan today. ") in t.controller.calls
+    assert config.load(path).replacements == {"shavon": "Siobhan"}  # remembered
+    assert t.controller.cfg.replacements == {"shavon": "Siobhan"}  # and in use straight away
+
+    t.handle_request("correct", "Leave this. ")  # cancelled: nothing typed, nothing learnt
+    before = len(t.controller.calls)
+    t.popup.reject()
+    assert t.controller.calls[before:] == ["resume"]
+
+    t.handle_request("correct", "there dog. ")  # box not ticked: fixed once, not remembered
+    t.popup.edit.setText("their dog.")
+    t.popup.accept()
+    _wait_for(app, lambda: t.controller.calls[-2:] == [("correct", "there dog. ", "their dog. "), "resume"])
+    assert config.load(path).replacements == {"shavon": "Siobhan"}
+    t.exit()
+
+
+def test_add_word_popup(app, tmp_path):
+    path = tmp_path / "config.json"
+    t = tray.Tray(config.load(path), path, None, controller_factory=FakeController)
+    t.handle_request("add_word", "")
+    t.popup.accept()  # empty: stays open
+    assert t.popup is not None
+    t.popup.word.setText(" EMDR ")
+    t.popup.sounds_like.setText("E-M-D-R")
+    t.popup.accept()
+    saved = config.load(path)
+    assert saved.vocabulary == ["EMDR"] and saved.replacements == {"e m d r": "EMDR"}
+    assert t.controller.calls[-1] == "resume" and t.popup is None
+    t.exit()

@@ -126,10 +126,11 @@ class _FakeEngine:
 
 class _Rig:
     def __init__(self, engine_factory=lambda cfg: _FakeEngine(), **cfg):
-        self.states, self.notices, self.typed, self.listeners = [], [], [], []
+        self.states, self.notices, self.typed, self.listeners, self.requests = [], [], [], [], []
         self.recorder = _FakeRecorder()
         self.controller = ctl.Controller(
             config.Config(**cfg), on_state=self.states.append, on_notice=self.notices.append,
+            on_request=lambda kind, text: self.requests.append((kind, text)),
             engine_factory=engine_factory, recorder_factory=lambda cfg: self.recorder, typer=self.typed.append,
             listen=self._listen, beep=lambda freq: None,
             vad_factory=lambda: (lambda frame: float(np.abs(frame).max() > 0.1)),  # loud = speech
@@ -348,3 +349,85 @@ def test_scratch_restores_capitalisation_in_spoken_mode():
     rig.until(lambda: len(rig.typed) == 4)
     assert rig.typed == ["Hello. ", "More words ", "\b" * 11, "Again "]
     rig.controller.quit()
+
+
+# -- shortcuts, replacements and corrections ---------------------------------
+from dictation.text import derive_rule, replace_phrases
+
+HOME = "Client verified to be at home, provider provided treatment in a private office."
+
+
+def test_replace_phrases():
+    rules = {"E M D R": "EMDR", "shavon": "Siobhan", "e-mail": "email"}
+    assert replace_phrases("We did E-M-D-R, then (emdr) again.", {"e m d r": "EMDR", "emdr": "EMDR"}) == "We did EMDR, then (EMDR) again."
+    assert replace_phrases("I met shavon. Shavon's fine", rules) == "I met Siobhan. Shavon's fine"  # whole words only
+    assert replace_phrases("E-mail me. An e mail.", rules) == "Email me. An email."  # keeps the sentence capital
+    assert replace_phrases("nothing here", rules) == "nothing here"
+    assert replace_phrases("anything", {}) == "anything"
+
+
+def test_shortcuts_in_automatic_mode():
+    f = Formatter("auto", shortcuts={"location statement": HOME, "no risk": "No SI/HI, with no plan or access to means."})
+    assert f.format(" Location statement. ") == HOME + " "  # the model's own full stop is dropped
+    assert f.format("Session began. Location statement, no risk. Then we talked.") == (
+        "Session began. " + HOME + " No SI/HI, with no plan or access to means. Then we talked. ")
+
+
+def test_shortcuts_and_replacements_in_spoken_mode():
+    f = Formatter("spoken", shortcuts={"location statement": HOME}, replacements={"shavon": "Siobhan"})
+    assert f.format("Location statement. Shavon was calm full stop") == HOME + " Siobhan was calm. "
+    assert f.format("then location statement") == "Then " + HOME + " "
+
+
+def test_derive_rule():
+    assert derive_rule("I saw shavon today. ", "I saw Siobhan today.") == ("shavon", "Siobhan")
+    assert derive_rule("we used e m d r.", "we used EMDR.") == ("e m d r", "EMDR")
+    assert derive_rule("call (shavon) now", "call (Siobhan) now") == ("shavon", "Siobhan")
+    assert derive_rule("same text", "same text") is None
+    assert derive_rule("one two three four", "uno two three cuatro") is None  # two separate changes
+    assert derive_rule("add a word", "add a new word") is None  # an insertion, nothing was misheard
+
+
+def test_correct_that_flow_in_controller():
+    heard = ["I saw shavon.", "Correct that.", "typed while the box is open", "After."]
+    rig = _Rig(engine_factory=lambda cfg: _FakeEngine(heard), mode="continuous")
+    rig.wait(ctl.READY)
+    rig.listeners[0].press(START)
+    rig.wait(ctl.RECORDING)
+    rig.say()
+    rig.say()
+    rig.until(lambda: rig.requests)
+    assert rig.requests == [("correct", "I saw shavon. ")] and rig.typed == ["I saw shavon. "]
+    rig.say()  # the box is open: this must not be transcribed or typed
+    rig.controller.correct("I saw shavon. ", "I saw Siobhan. ")
+    rig.until(lambda: len(rig.typed) == 2)
+    assert rig.typed[1] == "\b" * 14 + "I saw Siobhan. "
+    rig.controller.apply_config(config.Config(mode="continuous", replacements={"shavon": "Siobhan"}))
+    rig.controller.resume()
+    _time.sleep(0.05)
+    assert rig.controller.state == ctl.RECORDING  # learning a rule did not stop listening
+    rig.say()
+    rig.until(lambda: len(rig.typed) == 3)
+    assert rig.typed[2] == "typed while the box is open "  # next thing heard after resuming
+    rig.controller.quit()
+
+
+def test_shortcut_typed_by_controller_and_scratched_whole():
+    rig = _Rig(engine_factory=lambda cfg: _FakeEngine(["Location statement.", "scratch that"]),
+               shortcuts={"location statement": HOME})
+    rig.wait(ctl.READY)
+    for _ in range(2):
+        rig.listeners[0].press(START)
+        rig.listeners[0].press(STOP)
+    rig.until(lambda: len(rig.typed) == 2)
+    assert rig.typed == [HOME + " ", "\b" * (len(HOME) + 1)]
+    rig.controller.quit()
+
+
+def test_config_gains_new_voice_commands(tmp_path):
+    path = tmp_path / "config.json"
+    path.write_text('{"voice_commands": {"scratch": "delete that", "sleep": ""}}')
+    cfg = config.load(path)
+    assert cfg.voice_commands["scratch"] == "delete that" and cfg.voice_commands["sleep"] == ""
+    assert cfg.voice_commands["correct"] == "correct that"
+    assert "add_word" in path.read_text()

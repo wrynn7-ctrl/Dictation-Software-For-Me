@@ -57,6 +57,7 @@ class Controller:
         on_state: Callable[[str], None] = lambda state: None,
         on_notice: Callable[[str], None] = print,
         on_phrase: Callable[[str, float, float], None] = lambda text, audio_s, took_s: None,
+        on_request: Callable[[str, str], None] | None = None,  # ("correct" | "add_word", last phrase)
         engine_factory: Callable[[Config], object] = _default_engine,
         recorder_factory: Callable[[Config], object] = lambda cfg: Recorder(
             device=cfg.input_device, keep_open=cfg.keep_mic_open
@@ -69,10 +70,12 @@ class Controller:
         self.cfg = cfg
         self.state = LOADING
         self._on_state, self._on_notice, self._on_phrase = on_state, on_notice, on_phrase
+        self._on_request = on_request
+        self._suspended = False  # a correction box is open: ignore the hotkey and microphone
         self._engine_factory, self._typer, self._listen, self._beep = engine_factory, typer, listen, beep
         self._recorder_factory = recorder_factory
         self._recorder = recorder_factory(cfg)
-        self._formatter = Formatter(cfg.punctuation, cfg.spoken_commands)
+        self._formatter = self._make_formatter(cfg)
         self._commands: queue.Queue[tuple] = queue.Queue()
         self._thread = threading.Thread(target=self._run, name="dictation", daemon=True)
         self._engine = None
@@ -96,6 +99,14 @@ class Controller:
     def apply_config(self, cfg: Config) -> None:
         """Switch to new settings; the model is reloaded only if it changed."""
         self._commands.put(("config", cfg))
+
+    def correct(self, old: str, new: str) -> None:
+        """Replace the last phrase typed (if it is still `old`) with `new`."""
+        self._commands.put(("correct", old, new))
+
+    def resume(self) -> None:
+        """The correction or add-word box has closed."""
+        self._commands.put(("resume",))
 
     def quit(self, timeout: float | None = 5.0) -> None:
         self._commands.put(("quit",))
@@ -140,11 +151,25 @@ class Controller:
             self._on_notice("The GPU could not be used; running on the CPU, which is much slower. See the log.")
         return True
 
+    @staticmethod
+    def _make_formatter(cfg: Config) -> Formatter:
+        return Formatter(cfg.punctuation, cfg.spoken_commands, cfg.shortcuts, cfg.replacements)
+
     def _apply_config(self, cfg: Config) -> None:
         old, was_off = self.cfg, self.state == OFF
+        restart = ("hotkey", "mode", "input_device", "keep_mic_open", "model", "device", "compute_type")
+        if self._engine is not None and all(getattr(old, f) == getattr(cfg, f) for f in restart):
+            # Only wording changed (vocabulary, shortcuts, commands…): carry on listening.
+            self.cfg = cfg
+            capitalize = self._formatter.snapshot()
+            self._formatter = self._make_formatter(cfg)
+            self._formatter.restore(capitalize)
+            if hasattr(self._engine, "cfg"):
+                self._engine.cfg = cfg
+            return
         self._disable()
         self.cfg = cfg
-        self._formatter = Formatter(cfg.punctuation, cfg.spoken_commands)
+        self._formatter = self._make_formatter(cfg)
         self._recorder = self._recorder_factory(cfg)
         model_changed = (old.model, old.device, old.compute_type) != (cfg.model, cfg.device, cfg.compute_type)
         if self._engine is None or model_changed:
@@ -172,6 +197,15 @@ class Controller:
             if self._listener is not None:  # restart the hotkey with the new mode
                 self._disable()
                 self._enable()
+        elif kind == "resume":
+            self._suspended = False
+        elif kind == "correct":
+            _, old, new = command
+            if self._typed and self._typed[-1][0] == old and new != old:
+                self._typer("\b" * len(old) + new)
+                self._typed[-1] = (new, self._typed[-1][1])
+        elif self._suspended:
+            pass
         elif kind == "hotkey" and self._listener is not None:
             if self.cfg.mode == "continuous":  # every press flips listening on or off
                 if self._segmenter is None:
@@ -184,7 +218,7 @@ class Controller:
                 self._finish_recording()
         elif kind == "audio" and self._segmenter is not None:
             for phrase in self._segmenter.feed(command[1]):
-                if self._segmenter is None:  # a voice command just stopped listening
+                if self._segmenter is None or self._suspended:  # a voice command just took over
                     break
                 self._transcribe_and_act(phrase)
 
@@ -213,6 +247,7 @@ class Controller:
             self._recorder.stream_to(None)
             self._segmenter = None
         self._asleep = False
+        self._suspended = False
         self._recorder.close()
 
     def _start_recording(self) -> None:
@@ -281,7 +316,11 @@ class Controller:
                     self._beep(440)
             elif command == "stop" and self._segmenter is not None:
                 self._stop_listening()
-            elif command in (None, "sleep", "stop", "wake"):  # not a command here: ordinary words
+            elif command in ("correct", "add_word") and self._on_request is not None:
+                if command == "add_word" or self._typed:
+                    self._suspended = True
+                    self._on_request(command, self._typed[-1][0] if self._typed else "")
+            else:  # ordinary words, or a command that does not apply right now
                 before = self._formatter.snapshot()
                 text = self._formatter.format(transcript)
                 self._on_phrase(text, len(audio) / SAMPLE_RATE, took)

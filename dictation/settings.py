@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout,
-    QHeaderView, QKeySequenceEdit, QLabel, QLineEdit, QMessageBox, QPushButton, QTableWidget,
+    QHeaderView, QKeySequenceEdit, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QTableWidget,
     QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 
@@ -23,6 +23,8 @@ VOICE_ACTIONS = [  # (action, what it does)
     ("sleep", "Stop typing but keep listening (continuous mode)"),
     ("wake", "Start typing again after sleeping"),
     ("stop", "Stop listening and close the microphone (continuous mode)"),
+    ("correct", "Open a box to correct the last phrase"),
+    ("add_word", "Open a box to teach a new word"),
 ]
 
 
@@ -66,17 +68,77 @@ def _combo(options: list[tuple[str, object]], current, editable: bool = False) -
     return box
 
 
+class PairTable(QWidget):
+    """A two-column table of "what is heard" -> "what is typed", with Add and Remove."""
+
+    def __init__(self, name: str, headers: tuple[str, str], note: str, pairs: dict[str, str]):
+        super().__init__()
+        self.name = name
+        self.table = QTableWidget(0, 2)
+        self.table.setHorizontalHeaderLabels(list(headers))
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.verticalHeader().hide()
+        for heard, typed in pairs.items():
+            self.add(heard, typed)
+
+        add = QPushButton("Add")
+        add.clicked.connect(lambda: self.add("", "", edit=True))
+        remove = QPushButton("Remove selected")
+        remove.clicked.connect(self.remove_selected)
+        buttons = QHBoxLayout()
+        buttons.addWidget(add)
+        buttons.addWidget(remove)
+        buttons.addStretch()
+
+        label = QLabel(note)
+        label.setWordWrap(True)
+        layout = QVBoxLayout(self)
+        layout.addWidget(label)
+        layout.addWidget(self.table)
+        layout.addLayout(buttons)
+
+    def add(self, heard: str, typed: str, edit: bool = False) -> None:
+        row = self.table.rowCount()
+        self.table.insertRow(row)
+        self.table.setItem(row, 0, QTableWidgetItem(heard))
+        self.table.setItem(row, 1, QTableWidgetItem(_show(typed)))
+        if edit:
+            self.table.setCurrentCell(row, 0)
+            self.table.editItem(self.table.item(row, 0))
+
+    def remove_selected(self) -> None:
+        for row in sorted({index.row() for index in self.table.selectedIndexes()}, reverse=True):
+            self.table.removeRow(row)
+
+    def pairs(self) -> dict[str, str]:
+        """The table's contents; raises ValueError with a message for the user."""
+        result: dict[str, str] = {}
+        for row in range(self.table.rowCount()):
+            heard = " ".join(self.table.item(row, 0).text().lower().split())
+            typed = _read(self.table.item(row, 1).text())
+            if not heard and not typed:
+                continue
+            if not heard or not typed:
+                raise ValueError(f"{self.name} row {row + 1} needs both columns filled in.")
+            if heard in result:
+                raise ValueError(f"{self.name}: \"{heard}\" is listed twice.")
+            result[heard] = typed
+        return result
+
+
 class SettingsDialog(QDialog):
     def __init__(self, cfg: Config, microphones=list_microphones, parent=None):
         super().__init__(parent)
         self.cfg = cfg
         self.setWindowTitle("Dictation settings")
-        self.setMinimumWidth(480)
+        self.setMinimumWidth(620)
 
         tabs = QTabWidget()
         tabs.addTab(self._general_tab(microphones), "General")
         tabs.addTab(self._commands_tab(), "Spoken punctuation")
         tabs.addTab(self._voice_tab(), "Voice commands")
+        tabs.addTab(self._shortcuts_tab(), "Shortcuts")
+        tabs.addTab(self._vocabulary_tab(), "Vocabulary")
         tabs.addTab(self._advanced_tab(), "Advanced")
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
@@ -128,32 +190,46 @@ class SettingsDialog(QDialog):
         return page
 
     def _commands_tab(self) -> QWidget:
-        self.commands = QTableWidget(0, 2)
-        self.commands.setHorizontalHeaderLabels(["When I say", "Type this"])
-        self.commands.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self.commands.verticalHeader().hide()
-        for phrase, typed in self.cfg.spoken_commands.items():
-            self._add_command(phrase, typed)
+        self.spoken = PairTable(
+            "Spoken punctuation", ("When I say", "Type this"),
+            "Used when punctuation is set to Spoken; these can be said mid-sentence. "
+            "Double-click a cell to change it. Type \\n for the Enter key.",
+            self.cfg.spoken_commands,
+        )
+        self.commands = self.spoken.table
+        self._add_command = self.spoken.add
+        return self.spoken
 
-        add = QPushButton("Add")
-        add.clicked.connect(lambda: self._add_command("", "", edit=True))
-        remove = QPushButton("Remove selected")
-        remove.clicked.connect(self._remove_commands)
-        row = QHBoxLayout()
-        row.addWidget(add)
-        row.addWidget(remove)
-        row.addStretch()
+    def _shortcuts_tab(self) -> QWidget:
+        self.shortcuts = PairTable(
+            "Shortcuts", ("When I say", "Type this"),
+            "Say the short phrase and the full text is typed in its place, in any mode and "
+            "anywhere in a sentence. Choose phrases you would not say otherwise. "
+            "Type \\n for the Enter key.",
+            self.cfg.shortcuts,
+        )
+        return self.shortcuts
 
+    def _vocabulary_tab(self) -> QWidget:
+        self.vocabulary = QPlainTextEdit("\n".join(self.cfg.vocabulary))
+        self.vocabulary.setPlaceholderText("One word or name per line, spelled the way it should be written")
+        self.vocabulary.setMaximumHeight(110)
+        words_note = QLabel(
+            "Words to listen out for: names and jargon the speech model should prefer when it "
+            "hears something similar. Keep the list short; a very long list loses its effect."
+        )
+        words_note.setWordWrap(True)
+        self.replacements = PairTable(
+            "Pronunciations", ("When it hears", "Write"),
+            "Pronunciations and fixes: whenever the left side is heard, the right side is written. "
+            "Use this when a word keeps coming out wrong, e.g. \"shavon\" → \"Siobhan\".",
+            self.cfg.replacements,
+        )
         page = QWidget()
         layout = QVBoxLayout(page)
-        note = QLabel(
-            "Used when punctuation is set to Spoken; these can be said mid-sentence. Double-click a cell to change it. "
-            "Type \\n for the Enter key."
-        )
-        note.setWordWrap(True)
-        layout.addWidget(note)
-        layout.addWidget(self.commands)
-        layout.addLayout(row)
+        layout.addWidget(words_note)
+        layout.addWidget(self.vocabulary)
+        layout.addWidget(self.replacements)
         return page
 
     def _voice_tab(self) -> QWidget:
@@ -202,20 +278,6 @@ class SettingsDialog(QDialog):
         layout.addStretch()
         return page
 
-    # -- spoken commands table ---------------------------------------------------
-    def _add_command(self, phrase: str, typed: str, edit: bool = False) -> None:
-        row = self.commands.rowCount()
-        self.commands.insertRow(row)
-        self.commands.setItem(row, 0, QTableWidgetItem(phrase))
-        self.commands.setItem(row, 1, QTableWidgetItem(_show(typed)))
-        if edit:
-            self.commands.setCurrentCell(row, 0)
-            self.commands.editItem(self.commands.item(row, 0))
-
-    def _remove_commands(self) -> None:
-        for row in sorted({index.row() for index in self.commands.selectedIndexes()}, reverse=True):
-            self.commands.removeRow(row)
-
     # -- result -------------------------------------------------------------------
     def new_config(self) -> Config:
         """Build settings from the window; raises ValueError with a message for the user."""
@@ -230,17 +292,13 @@ class SettingsDialog(QDialog):
                 "Ctrl, Shift, Alt or Win, for example Ctrl+Shift+Space or F9."
             ) from None
 
-        commands: dict[str, str] = {}
-        for row in range(self.commands.rowCount()):
-            phrase = " ".join(self.commands.item(row, 0).text().lower().split())
-            typed = _read(self.commands.item(row, 1).text())
-            if not phrase and not typed:
-                continue
-            if not phrase or not typed:
-                raise ValueError(f"Spoken command row {row + 1} needs both a phrase and the text to type.")
-            if phrase in commands:
-                raise ValueError(f"The spoken command \"{phrase}\" is listed twice.")
-            commands[phrase] = typed
+        commands = self.spoken.pairs()
+        shortcuts = self.shortcuts.pairs()
+        replacements = self.replacements.pairs()
+        vocabulary = list(dict.fromkeys(w.strip() for w in self.vocabulary.toPlainText().splitlines() if w.strip()))
+        taken = set(commands) & set(shortcuts)
+        if taken:
+            raise ValueError(f"\"{sorted(taken)[0]}\" is both a shortcut and spoken punctuation.")
 
         voice = {
             action: " ".join(self.voice.item(row, 0).text().lower().split())
@@ -263,6 +321,7 @@ class SettingsDialog(QDialog):
             input_device=self.microphone.currentData(), beep=self.beep.isChecked(),
             keep_mic_open=self.keep_mic_open.isChecked(), spoken_commands=commands,
             pause_seconds=round(self.pause.value(), 1), voice_commands=voice,
+            shortcuts=shortcuts, replacements=replacements, vocabulary=vocabulary,
             model=value(self.model), device=self.device.currentData(),
             compute_type=value(self.compute_type), language=self.language.text().strip(),
         )

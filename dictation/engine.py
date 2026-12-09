@@ -87,6 +87,7 @@ class FasterWhisperEngine:
             vad_filter=vad,  # drops silence, which otherwise causes invented text
             condition_on_previous_text=False,
             initial_prompt=SPOKEN_PROMPT if self.cfg.punctuation == "spoken" else None,
+            hotwords=", ".join(self.cfg.vocabulary) or None,  # nudges the model toward these words
         )
         return "".join(segment.text for segment in segments)
 
