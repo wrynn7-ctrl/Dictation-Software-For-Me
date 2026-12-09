@@ -65,6 +65,7 @@ class Controller:
         on_notice: Callable[[str], None] = print,
         on_phrase: Callable[[str, float, float], None] = lambda text, audio_s, took_s: None,
         on_request: Callable[[str, str], None] | None = None,  # ("correct" | "add_word", last phrase)
+        on_heard: Callable[[str, str], None] = lambda transcript, outcome: None,  # for "What it heard"
         engine_factory: Callable[[Config], object] = _default_engine,
         recorder_factory: Callable[[Config], object] = lambda cfg: Recorder(
             device=cfg.input_device, keep_open=cfg.keep_mic_open
@@ -80,6 +81,7 @@ class Controller:
         self.state = LOADING
         self._on_state, self._on_notice, self._on_phrase = on_state, on_notice, on_phrase
         self._on_request = on_request
+        self._on_heard = on_heard
         self._suspended = False  # a correction box is open: ignore the hotkey and microphone
         self._macros = list(macros or [])
         self._macro_runner = macro_runner
@@ -315,43 +317,57 @@ class Controller:
         return SLEEPING if self._asleep else RECORDING
 
     def _transcribe_and_act(self, audio) -> None:
+        transcript, outcome = "", "nothing"
         try:
             if not self._asleep:
                 self._set(TRANSCRIBING)
             started = time.perf_counter()
             transcript = self._engine.transcribe(audio)
             took = time.perf_counter() - started
-            prefix = self.cfg.command_prefix if self.cfg.command_prefix_enabled else ""
-            command = match_command(transcript, self.cfg.voice_commands, prefix)
-            if self._asleep:
-                if command == "wake":
-                    self._asleep = False
-                    if self.cfg.beep:
-                        self._beep(880)
-                return
-            if command == "scratch":
-                self._scratch()
-            elif command == "sleep" and self._segmenter is not None:
-                self._asleep = True
-                if self.cfg.beep:
-                    self._beep(440)
-            elif command == "stop" and self._segmenter is not None:
-                self._stop_listening()
-            elif command in ("correct", "add_word") and self._on_request is not None:
-                if command == "add_word" or self._typed:
-                    self._suspended = True
-                    self._on_request(command, self._typed[-1][0] if self._typed else "")
-            elif command is None and (macro := macros_mod.match(transcript, self._macros, prefix)):
-                self._macro_runner(macro["steps"])
-            else:  # ordinary words, or a command that does not apply right now
-                before = self._formatter.snapshot()
-                text = self._formatter.format(transcript)
-                self._on_phrase(text, len(audio) / SAMPLE_RATE, took)
-                if text:
-                    self._typer(text)
-                    self._typed = (self._typed + [(text, before)])[-HISTORY:]
+            outcome = self._act(transcript, len(audio) / SAMPLE_RATE, took)
+        except Exception as exc:
+            outcome = f"failed: {exc}"
+            raise
         finally:
+            if transcript.strip():
+                self._on_heard(transcript.strip(), outcome)
             self._set(self._resting_state())
+
+    def _act(self, transcript: str, audio_s: float, took: float) -> str:
+        """Obey or type one transcribed phrase; returns a short note of what was done."""
+        prefix = self.cfg.command_prefix if self.cfg.command_prefix_enabled else ""
+        command = match_command(transcript, self.cfg.voice_commands, prefix)
+        if self._asleep:
+            if command != "wake":
+                return "ignored (asleep)"
+            self._asleep = False
+            if self.cfg.beep:
+                self._beep(880)
+            return "command: wake"
+        if command == "scratch":
+            self._scratch()
+        elif command == "sleep" and self._segmenter is not None:
+            self._asleep = True
+            if self.cfg.beep:
+                self._beep(440)
+        elif command == "stop" and self._segmenter is not None:
+            self._stop_listening()
+        elif command in ("correct", "add_word") and self._on_request is not None:
+            if command == "add_word" or self._typed:
+                self._suspended = True
+                self._on_request(command, self._typed[-1][0] if self._typed else "")
+        elif command is None and (macro := macros_mod.match(transcript, self._macros, prefix)):
+            self._macro_runner(macro["steps"])
+            return f"macro: {macro['phrase']}"
+        else:  # ordinary words, or a command that does not apply right now
+            before = self._formatter.snapshot()
+            text = self._formatter.format(transcript)
+            self._on_phrase(text, audio_s, took)
+            if text:
+                self._typer(text)
+                self._typed = (self._typed + [(text, before)])[-HISTORY:]
+            return f"typed: {text.strip()}" if text.strip() else "typed"
+        return f"command: {command}"
 
     def _scratch(self) -> None:
         """Delete the most recent phrase by pressing Backspace once per character."""

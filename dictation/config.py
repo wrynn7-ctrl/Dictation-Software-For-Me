@@ -23,7 +23,9 @@ class Config:
     device: str = "cuda"  # "cuda" or "cpu"
     compute_type: str = "float16"
     language: str = "en"
-    punctuation: str = "auto"  # "auto" = model punctuates, "spoken" = say "comma", "period"...
+    # "auto" = the model punctuates; "spoken" = only what you say ("comma", "full stop"…);
+    # "both" = the model punctuates and spoken punctuation words are obeyed too
+    punctuation: str = "auto"
     beam_size: int = 5
     # Spoken phrase -> text typed, when punctuation is "spoken". "\n" is Enter.
     spoken_commands: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_SPOKEN))
@@ -50,8 +52,8 @@ class Config:
             raise ValueError(f"mode must be one of {', '.join(MODES)}, not {self.mode!r}")
         if not 0.2 <= self.pause_seconds <= 5:
             raise ValueError("pause_seconds must be between 0.2 and 5")
-        if self.punctuation not in ("auto", "spoken"):
-            raise ValueError(f'punctuation must be "auto" or "spoken", not {self.punctuation!r}')
+        if self.punctuation not in ("auto", "spoken", "both"):
+            raise ValueError(f'punctuation must be "auto", "spoken" or "both", not {self.punctuation!r}')
 
 
 def default_path() -> Path:

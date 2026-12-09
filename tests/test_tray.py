@@ -14,7 +14,7 @@ from dictation import config, controller as ctl, settings, tray
 
 
 class FakeController:
-    def __init__(self, cfg, on_state, on_notice, on_phrase, on_request, macros=()):
+    def __init__(self, cfg, on_state, on_notice, on_phrase, on_request, macros=(), on_heard=None):
         self.cfg, self.on_state, self.calls, self.macros = cfg, on_state, [], list(macros)
     def set_macros(self, macros): self.calls.append(("macros", macros)); self.macros = macros
     def start(self): self.calls.append("start")
@@ -220,4 +220,26 @@ def test_settings_prefix_and_literal_word(app):
     assert tray.status_text(ctl.SLEEPING, cfg) == 'Asleep: say "hey dragon wake up"'
     dialog.prefix.setText("")
     with pytest.raises(ValueError, match="commands must start with"):
+        dialog.new_config()
+
+
+def test_what_it_heard_window(app, tmp_path):
+    path = tmp_path / "config.json"
+    t = tray.Tray(config.load(path), path, None, controller_factory=FakeController)
+    t.remember_heard("Edward.", "typed: Edward.")
+    t.open_heard()
+    t.remember_heard("Add word.", "command: add_word")  # arrives while the window is open
+    table = t.heard_dialog.table
+    assert table.rowCount() == 2 and table.item(0, 1).text() == "Add word." and table.item(1, 2).text() == "typed: Edward."
+    t.heard_dialog.close()
+    t.exit()
+
+
+def test_settings_offers_combined_punctuation(app):
+    dialog = settings.SettingsDialog(config.Config(punctuation="both"), microphones=list)
+    assert dialog.new_config().punctuation == "both"
+    dialog.voice.item(5, 0).setText("add word | edward")
+    assert dialog.new_config().voice_commands["add_word"] == "add word | edward"
+    dialog.voice.item(0, 0).setText("undo | edward")  # the same alternative on two commands
+    with pytest.raises(ValueError, match="same phrase"):
         dialog.new_config()

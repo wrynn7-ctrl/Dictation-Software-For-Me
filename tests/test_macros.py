@@ -221,3 +221,45 @@ def test_tray_loads_and_updates_macros(app, tmp_path):
     t = tray.Tray(config.load(path), path, None, controller_factory=FakeController, macro_store=store(tmp_path))
     assert t.controller.macros == [] and t.macro_store.status == TAMPERED  # refuses to run a changed file
     t.exit()
+
+
+def test_macro_alternatives_and_target_splitting(tmp_path):
+    both = {"phrase": "open chrome | open crow", "steps": CHROME["steps"]}
+    assert macros.match("Open crow.", [both]) is both and macros.match("open chrome", [both]) is both
+    with pytest.raises(ValueError, match="Two macros"):
+        macros.validate([both, {"phrase": "open crow", "steps": CHROME["steps"]}])
+    assert macros.split_target("chrome") == ("chrome", "")
+    assert macros.split_target("chrome https://mail.google.com") == ("chrome", "https://mail.google.com")
+    assert macros.split_target('"C:\\Program Files\\App\\app.exe" --flag one') == ("C:\\Program Files\\App\\app.exe", "--flag one")
+    assert macros.split_target("https://mail.google.com") == ("https://mail.google.com", "")
+    spaced = tmp_path / "my file.txt"
+    spaced.touch()
+    assert macros.split_target(str(spaced)) == (str(spaced), "")  # an existing path is never split
+
+
+def test_macro_editor_alternatives_and_test_button(app, warnings):
+    from dictation.macros_ui import MacroEditor, MacrosDialog
+    import time
+    editor = MacroEditor(CHROME)
+    editor.phrase.setText("Open Chrome |  open crow ")
+    assert editor.macro()["phrase"] == "open chrome | open crow"
+    ran = []
+    editor.test(runner=ran.append, delay_ms=10)
+    assert not editor.test_button.isEnabled()
+    deadline = time.time() + 2
+    while not ran and time.time() < deadline:
+        app.processEvents()
+    assert ran == [CHROME["steps"]] and editor.test_button.isEnabled()
+    editor.test(runner=lambda steps: (_ for _ in ()).throw(OSError("no such program")), delay_ms=10)
+    deadline = time.time() + 2
+    while not warnings and time.time() < deadline:
+        app.processEvents()
+    assert "no such program" in warnings[-1]
+
+
+def test_macro_alternative_cannot_clash_with_a_command(app, tmp_path, warnings):
+    from dictation.macros_ui import MacrosDialog
+    dialog = MacrosDialog(store(tmp_path), [], {"scratch that": "a voice command"}, ask=lambda parent, new: "x" * 8)
+    dialog.macros.append({"phrase": "undo | scratch that", "steps": CHROME["steps"]})
+    dialog.accept()
+    assert "already used by a voice command" in warnings[-1]

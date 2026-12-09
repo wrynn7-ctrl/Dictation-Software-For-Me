@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
 from . import macros as macros_mod
 from .macros import STEP_KINDS, TAMPERED, MacroStore, WrongPassphrase
 from .settings import _read, _show
-from .text import normalize
+from .text import alternatives
 
 TITLE = "Dictation macros"
 
@@ -71,7 +71,7 @@ class MacroEditor(QDialog):
         self.setWindowTitle("Edit macro" if macro else "New macro")
         self.setMinimumSize(560, 360)
         self.phrase = QLineEdit(macro["phrase"] if macro else "")
-        self.phrase.setPlaceholderText("e.g. open chrome")
+        self.phrase.setPlaceholderText("e.g. open chrome   (use | between different ways of saying it)")
         self.steps = QTableWidget(0, 2)
         self.steps.setHorizontalHeaderLabels(["Do this", "With"])
         self.steps.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
@@ -88,6 +88,10 @@ class MacroEditor(QDialog):
             button.clicked.connect(action)
             row.addWidget(button)
         row.addStretch()
+        self.test_button = QPushButton("Test in 3 seconds")
+        self.test_button.setToolTip("Runs these steps after 3 seconds, so you have time to click into the window they should act on.")
+        self.test_button.clicked.connect(self.test)
+        row.addWidget(self.test_button)
         hint = QLabel(
             "Steps run from top to bottom. Keys are written like ctrl+s, alt+f4, enter or win+r. "
             "Open takes a program, file, folder or web address. In text, \\n is the Enter key."
@@ -136,8 +140,34 @@ class MacroEditor(QDialog):
         self.add_step(step["do"], step["value"], at=target)
         self.steps.setCurrentCell(target, 1)
 
+    def test(self, runner=None, delay_ms: int = 3000) -> None:
+        """Try the steps without saving, to separate 'not heard' from 'does not work'."""
+        from PySide6.QtCore import QTimer
+
+        macro = self.macro()
+        try:
+            macros_mod.validate([dict(macro, phrase=macro["phrase"] or "test")])
+        except ValueError as exc:
+            QMessageBox.warning(self, TITLE, str(exc))
+            return
+
+        def go():
+            self.test_button.setEnabled(True)
+            try:
+                if runner:
+                    runner(macro["steps"])
+                else:
+                    from .typer import press_keys, type_text
+
+                    macros_mod.run(macro["steps"], type_text=type_text, press_keys=press_keys)
+            except Exception as exc:
+                QMessageBox.warning(self, TITLE, f"The macro stopped with a problem:\n{exc}")
+
+        self.test_button.setEnabled(False)
+        QTimer.singleShot(delay_ms, go)
+
     def macro(self) -> dict:
-        return {"phrase": normalize(self.phrase.text()),
+        return {"phrase": " | ".join(alternatives(self.phrase.text())),
                 "steps": [self._step(row) for row in range(self.steps.rowCount())]}
 
     def accept(self) -> None:
@@ -258,8 +288,9 @@ class MacrosDialog(QDialog):
                 raise ValueError("The macro file was changed outside this app. Use Reset before saving new macros.")
             macros_mod.validate(self.macros)
             for macro in self.macros:
-                if macro["phrase"] in self.reserved:
-                    raise ValueError(f"\"{macro['phrase']}\" is already used by {self.reserved[macro['phrase']]}.")
+                for alt in alternatives(macro["phrase"]):
+                    if alt in self.reserved:
+                        raise ValueError(f"\"{alt}\" is already used by {self.reserved[alt]}.")
             if not self.store.has_passphrase():
                 passphrase = self.ask(self, True)
                 if not passphrase:

@@ -488,3 +488,42 @@ def test_controller_runs_macros():
     rig.until(lambda: len(rig.typed) == 2)
     assert rig.typed[-1] == "Open Chrome. " and len(ran) == 2
     rig.controller.quit()
+
+
+# -- alternatives, combined punctuation, "what it heard" -----------------------------
+def test_alternatives_with_bar():
+    from dictation.text import alternatives, match_command
+    assert alternatives(" Liza | lies, uh |  ") == ["liza", "lies uh"]
+    assert replace_phrases("I met Liza. Lies, uh, came too", {"liza | lies uh": "Lyza"}) == "I met Lyza. Lyza, came too"
+    voice = {"add_word": "add word | edward"}
+    assert match_command("Edward.", voice) == "add_word" and match_command("Add word", voice) == "add_word"
+    assert match_command("computer edward", voice, "computer") == "add_word"
+    f = Formatter("spoken", {"full stop | period": "."}, shortcuts={"location statement | location note": HOME})
+    assert f.format("done period location note") == "Done. " + HOME + " "
+
+
+def test_automatic_plus_spoken_punctuation():
+    f = Formatter("both", literal_word="word")
+    assert f.format(" Maybe 0.5 seconds as a test question mark. ") == "Maybe 0.5 seconds as a test? "
+    assert f.format("It works so far, comma. Is there more question mark and then") == "It works so far, Is there more? And then "
+    assert f.format("First line. New line. second line, new paragraph third") == "First line.\nsecond line,\n\nThird "
+    assert f.format("The word comma is a word.") == "The comma is a word. "
+    assert f.format("Nothing special here.") == "Nothing special here. "
+    assert f.format("  ") == ""
+
+
+def test_what_it_heard_is_reported():
+    heard = []
+    script = ["Hello there.", "Scratch that.", "Open Chrome."]
+    rig = _Rig(engine_factory=lambda cfg: _FakeEngine(script))
+    rig.controller._on_heard = lambda transcript, outcome: heard.append((transcript, outcome))
+    rig.controller._macro_runner = lambda steps: (_ for _ in ()).throw(OSError("cannot open"))
+    rig.controller.set_macros([{"phrase": "open chrome", "steps": [{"do": "open", "value": "chrome"}]}])
+    rig.wait(ctl.READY)
+    for _ in script:
+        rig.listeners[0].press(START)
+        rig.listeners[0].press(STOP)
+    rig.until(lambda: len(heard) == 3)
+    assert heard == [("Hello there.", "typed: Hello there."), ("Scratch that.", "command: scratch"),
+                     ("Open Chrome.", "failed: cannot open")]
+    rig.controller.quit()

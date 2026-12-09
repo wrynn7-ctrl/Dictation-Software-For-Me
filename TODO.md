@@ -54,6 +54,11 @@ build order, but the order can change.
 - [x] Macros obey the command word when it is switched on
 - [ ] Confirm all of the above work on the real PC, including the Windows
       administrator prompt on first save
+- [x] `|` between alternative phrasings, everywhere a heard phrase is entered
+- [x] "What it heard" window for seeing why a phrase did not trigger
+- [x] "Test in 3 seconds" button in the macro editor
+- [x] Punctuation choice: automatic and spoken words together
+- [ ] "Not" operator for phrases: waiting on an example of what it should do
 
 ### Protecting the macro file
 

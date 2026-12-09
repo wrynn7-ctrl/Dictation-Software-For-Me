@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QVBoxLayout
+from PySide6.QtWidgets import (
+    QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QHeaderView, QLabel, QLineEdit, QTableWidget,
+    QTableWidgetItem, QVBoxLayout,
+)
 
 from .settings import _read, _show
 from .text import derive_rule, normalize
@@ -86,3 +89,39 @@ class AddWordDialog(_Popup):
     def result_word(self) -> tuple[str, str]:
         """(written form, normalised sounds-like or '')."""
         return self.word.text().strip(), normalize(self.sounds_like.text())
+
+
+class HeardDialog(QDialog):
+    """The last few phrases exactly as the speech model heard them, newest first.
+
+    Useful for seeing why a command, shortcut or macro did not trigger. The
+    list lives in memory only and is gone when the app exits.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("What it heard")
+        self.resize(760, 360)
+        self.table = QTableWidget(0, 3)
+        self.table.setHorizontalHeaderLabels(["Time", "Heard", "What happened"])
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        self.table.verticalHeader().hide()
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        note = QLabel(
+            "Newest first; updates as you speak. If a command or macro did not trigger, compare the "
+            "\"Heard\" column with its phrase: they must match word for word. You can add what was "
+            "actually heard as an alternative, after a |. Nothing here is saved to disk."
+        )
+        note.setWordWrap(True)
+        layout = QVBoxLayout(self)
+        layout.addWidget(note)
+        layout.addWidget(self.table)
+
+    def fill(self, recent) -> None:
+        self.table.setRowCount(0)
+        for when, transcript, outcome in recent:
+            row = self.table.rowCount()
+            self.table.insertRow(row)
+            for column, value in enumerate((when, transcript, outcome)):
+                self.table.setItem(row, column, QTableWidgetItem(value))

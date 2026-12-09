@@ -39,6 +39,11 @@ def normalize(phrase: str) -> str:
     return " ".join(kept.split())
 
 
+def alternatives(phrase: str) -> list[str]:
+    """'liza | lies uh' -> ['liza', 'lies uh']: every way a phrase may be heard."""
+    return [heard for part in phrase.split("|") if (heard := normalize(part))]
+
+
 def match_command(transcript: str, commands: dict[str, str], prefix: str = "") -> str | None:
     """Return the voice command if the whole phrase is exactly its trigger.
 
@@ -47,7 +52,7 @@ def match_command(transcript: str, commands: dict[str, str], prefix: str = "") -
     heard = normalize(transcript)
     if heard:
         for action, phrase in commands.items():
-            if normalize(phrase) and heard == normalize(f"{prefix} {phrase}"):
+            if any(heard == normalize(f"{prefix} {alt}") for alt in alternatives(phrase)):
                 return action
     return None
 
@@ -65,7 +70,7 @@ def replace_phrases(text: str, rules: dict[str, str]) -> str:
     Matching ignores capitals and punctuation and only matches whole words.
     Serves both "heard as X, write Y" rules and shortcut phrases.
     """
-    table = {normalize(heard): written for heard, written in rules.items() if normalize(heard) and written}
+    table = {alt: written for heard, written in rules.items() if written for alt in alternatives(heard)}
     if not table:
         return text
     longest = max(len(key.split()) for key in table)
@@ -148,12 +153,15 @@ class Formatter:
         commands = DEFAULT_SPOKEN if commands is None else commands
         # Said before a punctuation word, this types the word itself ("word comma" -> "comma").
         self._literal = tuple(normalize(literal_word).split())
-        self._punctuation_words = {tuple(normalize(phrase).split()) for phrase in commands}
+        self._punctuation = {
+            tuple(alt.split()): typed for phrase, typed in commands.items() if typed for alt in alternatives(phrase)
+        }
+        self._punctuation_words = set(self._punctuation)
         # Spoken mode: punctuation words and shortcut phrases are found in one pass.
         self._commands = {
-            tuple(normalize(phrase).split()): typed
-            for phrase, typed in {**self._shortcuts, **commands}.items()
-            if normalize(phrase) and typed
+            tuple(alt.split()): typed
+            for phrase, typed in {**self._shortcuts, **commands}.items() if typed
+            for alt in alternatives(phrase)
         }
         self._max_words = max(map(len, self._commands), default=1)
         self._capitalize_next = True
@@ -166,11 +174,49 @@ class Formatter:
         self._capitalize_next = snapshot
 
     def format(self, transcript: str) -> str:
-        if self.punctuation == "auto":
+        if self.punctuation in ("auto", "both"):
             text = replace_phrases(" ".join(transcript.split()), self._replacements)
             text = replace_phrases(text, self._shortcuts)
+            if self.punctuation == "both":
+                return self._spoken_within_automatic(text)
             return text + " " if text else ""
         return self._spoken(transcript)
+
+    def _spoken_within_automatic(self, text: str) -> str:
+        """Keep the model's punctuation, and also obey punctuation words that were said."""
+        tokens, out, capitalize, i = text.split(), [], False, 0
+        longest = max(map(len, self._punctuation), default=1)
+        k = len(self._literal)
+        while i < len(tokens):
+            symbol = None
+            for n in range(min(longest, len(tokens) - i), 0, -1):
+                heard = tuple(" ".join(filter(None, (normalize(t) for t in tokens[i:i + n]))).split())
+                symbol = self._punctuation.get(heard)
+                if symbol is not None:
+                    break
+            if symbol is not None and k and tuple(normalize(t) for t in out[-k:]) == self._literal:
+                del out[-k:]  # "word comma": drop the escape word, keep "comma" as text
+                symbol = None
+                out.extend(tokens[i:i + n])
+                i += n
+                continue
+            if symbol is None:
+                token = tokens[i]
+                if capitalize:
+                    token = token[:1].upper() + token[1:]
+                    capitalize = False
+                out.append(token)
+                i += 1
+                continue
+            if symbol[0] in _NO_SPACE_BEFORE and out:
+                if symbol[0] in _TRAILING:  # spoken punctuation replaces the model's guess there
+                    out[-1] = out[-1].rstrip(_TRAILING)
+                out[-1] += symbol
+            else:
+                out.append(symbol)
+            capitalize = symbol.endswith((".", "?", "!", "\n\n"))
+            i += n
+        return "".join(token + ("" if token[-1] in _NO_SPACE_AFTER else " ") for token in out)
 
     def _literal_escape(self, words: list[str], i: int) -> tuple[int, int]:
         """If the escape word is at `i` followed by a punctuation phrase, return

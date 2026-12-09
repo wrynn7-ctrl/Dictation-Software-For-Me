@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import os
 import sys
+import time
+from collections import deque
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QRectF, Qt, QTimer, Signal
@@ -62,7 +64,9 @@ def status_text(state: str, cfg: Config) -> str:
         "toggle": f"On: press {cfg.hotkey} to dictate",
         "continuous": f"On: press {cfg.hotkey} to start listening",
     }[cfg.mode]
-    wake = cfg.voice_commands.get("wake") or "wake up"
+    from .text import alternatives
+
+    wake = (alternatives(cfg.voice_commands.get("wake", "")) or ["wake up"])[0]
     if cfg.command_prefix_enabled:
         wake = f"{cfg.command_prefix} {wake}"
     return {
@@ -80,6 +84,7 @@ class Tray(QObject):
     state_changed = Signal(str)  # emitted from the dictation thread
     notice = Signal(str)
     request = Signal(str, str)  # a voice command that needs a pop-up box
+    heard = Signal(str, str)  # (what the model heard, what was done with it)
 
     def __init__(self, cfg: Config, config_path: Path, log_path: Path | None, controller_factory=ctl.Controller,
                  macro_store=None):
@@ -125,6 +130,7 @@ class Tray(QObject):
         self.menu.addSeparator()
         self.menu.addAction("Settings…").triggered.connect(self.open_settings)
         self.menu.addAction("Macros…").triggered.connect(self.open_macros)
+        self.menu.addAction("What it heard…").triggered.connect(self.open_heard)
         self.menu.addAction("Open settings file").triggered.connect(lambda: os.startfile(self.config_path))
         if log_path:
             self.menu.addAction("Open log").triggered.connect(lambda: os.startfile(self.log_path))
@@ -136,11 +142,14 @@ class Tray(QObject):
         self.state_changed.connect(self.show_state)
         self.notice.connect(self.show_notice)
         self.request.connect(self.handle_request)
+        self.heard.connect(self.remember_heard)
+        self.recent = deque(maxlen=50)  # kept in memory only, never written to disk
+        self.heard_dialog = None
         self.popup = None
 
         self.controller = controller_factory(
             cfg, on_state=self.state_changed.emit, on_notice=self.notice.emit,
-            on_request=self.request.emit, macros=self.macros,
+            on_request=self.request.emit, macros=self.macros, on_heard=self.heard.emit,
             on_phrase=lambda text, audio_s, took_s: print(f"{audio_s:.1f}s audio transcribed in {took_s:.2f}s"),
         )
         self.show_state(ctl.LOADING)
@@ -199,6 +208,24 @@ class Tray(QObject):
         self.mode_actions[cfg.mode].setChecked(True)
         self.controller.apply_config(cfg)
 
+    # -- "What it heard": for working out why a phrase or command was not recognised --
+    def remember_heard(self, transcript: str, outcome: str) -> None:
+        self.recent.appendleft((time.strftime("%H:%M:%S"), transcript, outcome))
+        if self.heard_dialog is not None:
+            self.heard_dialog.fill(self.recent)
+
+    def open_heard(self) -> None:
+        from .dialogs import HeardDialog
+
+        if self.heard_dialog is None:
+            self.heard_dialog = HeardDialog()
+            self.heard_dialog.setWindowIcon(self.icons[ctl.READY])
+            self.heard_dialog.finished.connect(lambda: setattr(self, "heard_dialog", None))
+        self.heard_dialog.fill(self.recent)
+        self.heard_dialog.show()
+        self.heard_dialog.raise_()
+        self.heard_dialog.activateWindow()
+
     def open_macros(self) -> None:
         from .macros_ui import MacrosDialog
 
@@ -206,8 +233,10 @@ class Tray(QObject):
             self.macros_dialog.raise_()
             self.macros_dialog.activateWindow()
             return
-        reserved = {p: "a voice command" for p in self.cfg.voice_commands.values() if p}
-        reserved.update({p: "a shortcut" for p in self.cfg.shortcuts})
+        from .text import alternatives
+
+        reserved = {alt: "a voice command" for p in self.cfg.voice_commands.values() for alt in alternatives(p)}
+        reserved.update({alt: "a shortcut" for p in self.cfg.shortcuts for alt in alternatives(p)})
         dialog = self.macros_dialog = MacrosDialog(self.macro_store, self.macros, reserved)
         dialog.setWindowIcon(self.icons[ctl.READY])
         dialog.accepted.connect(lambda: self.use_macros(dialog.macros))

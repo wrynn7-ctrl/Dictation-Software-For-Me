@@ -166,7 +166,9 @@ class SettingsDialog(QDialog):
         self.pause.setToolTip("Continuous mode: how long you stop speaking before the phrase is typed. "
                               "Shorter is faster but may split sentences.")
         self.punctuation = _combo(
-            [("Automatic", "auto"), ("Spoken (say \"comma\", \"full stop\"…)", "spoken")], cfg.punctuation
+            [("Automatic", "auto"),
+             ("Spoken only (say \"comma\", \"full stop\"…)", "spoken"),
+             ("Automatic, and spoken words too", "both")], cfg.punctuation
         )
         self.microphone = _combo([(DEFAULT_MIC, None)] + [(name, name) for name in microphones()], cfg.input_device)
         self.beep = QCheckBox("Play a tone when listening starts and stops")
@@ -192,8 +194,9 @@ class SettingsDialog(QDialog):
     def _commands_tab(self) -> QWidget:
         self.spoken = PairTable(
             "Spoken punctuation", ("When I say", "Type this"),
-            "Used when punctuation is set to Spoken; these can be said mid-sentence. "
-            "Double-click a cell to change it. Type \\n for the Enter key.",
+            "Used when punctuation (General tab) is set to Spoken only, or to Automatic and spoken "
+            "words too. Double-click a cell to change it. Type \\n for the Enter key. "
+            "Use | between different ways of saying it.",
             self.cfg.spoken_commands,
         )
         self.commands = self.spoken.table
@@ -222,7 +225,7 @@ class SettingsDialog(QDialog):
             "Shortcuts", ("When I say", "Type this"),
             "Say the short phrase and the full text is typed in its place, in any mode and "
             "anywhere in a sentence. Choose phrases you would not say otherwise. "
-            "Type \\n for the Enter key.",
+            "Type \\n for the Enter key. Use | between different ways of saying it.",
             self.cfg.shortcuts,
         )
         return self.shortcuts
@@ -239,7 +242,8 @@ class SettingsDialog(QDialog):
         self.replacements = PairTable(
             "Pronunciations", ("When it hears", "Write"),
             "Pronunciations and fixes: whenever the left side is heard, the right side is written. "
-            "Use this when a word keeps coming out wrong, e.g. \"shavon\" → \"Siobhan\".",
+            "Use this when a word keeps coming out wrong. List everything it gets heard as, "
+            "separated by |, e.g. \"liza | lies uh\" → \"Lyza\".",
             self.cfg.replacements,
         )
         page = QWidget()
@@ -262,7 +266,8 @@ class SettingsDialog(QDialog):
 
         note = QLabel(
             "Say the phrase on its own, with a pause before and after, and it is obeyed "
-            "instead of typed. Double-click a phrase to change it; leave it empty to turn that command off."
+            "instead of typed. Double-click a phrase to change it; leave it empty to turn that command off. "
+            "If a command is often misheard, add what it is heard as after a |, e.g. \"add word | edward\"."
         )
         note.setWordWrap(True)
         self.prefix_on = QCheckBox("Only obey commands that start with:")
@@ -337,7 +342,9 @@ class SettingsDialog(QDialog):
             action: " ".join(self.voice.item(row, 0).text().lower().split())
             for row, (action, _) in enumerate(VOICE_ACTIONS)
         }
-        used = [phrase for phrase in voice.values() if phrase]
+        from .text import alternatives
+
+        used = [alt for phrase in voice.values() for alt in alternatives(phrase)]
         if len(set(used)) != len(used):
             raise ValueError("Two voice commands use the same phrase.")
         if voice["sleep"] and not voice["wake"]:

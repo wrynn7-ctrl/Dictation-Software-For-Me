@@ -84,6 +84,16 @@ word or phrase, e.g. "computer". Then only "computer scratch that" is obeyed and
 plain "scratch that" is typed as text. Spoken punctuation and shortcuts are not
 affected.
 
+**Alternatives.** Anywhere you enter a phrase to be heard (voice commands,
+shortcuts, pronunciations, spoken punctuation, macros) you can list several
+ways it might be heard, separated by `|`. For example a pronunciation rule
+"liza | lies uh" → "Lyza", or the command "add word | edward".
+
+**What it heard.** The tray menu's **What it heard…** shows the last phrases
+exactly as the speech model heard them and what was done with each. Use it
+when a command or macro does not trigger: the phrase must match word for word.
+The list is kept in memory only and never saved.
+
 "Scratch that" presses Backspace once per character, so it only works properly
 if the cursor is still at the end of what was dictated.
 
@@ -141,6 +151,13 @@ tray icon and choose **Macros…** to add or edit them. Each step is one of:
 Say the phrase on its own, with a pause before and after. If the command word
 is switched on, macros need it too.
 
+Opening a program that has not finished starting will swallow the steps that
+follow, so put a Wait step after an Open step before typing or pressing keys.
+To open a web page, one Open step is enough: `chrome https://mail.google.com`,
+or just the address to use your default browser. The editor's **Test in 3
+seconds** button runs the steps without saving, which shows whether a problem
+is in the steps or in how the phrase is heard.
+
 **Protection.** Macros can do real damage if someone changes them, so:
 
 - Saving any change needs the macro passphrase. Dictating and running macros never do.
@@ -174,14 +191,22 @@ run, which can also be edited by hand (restart the app afterwards):
 | `model` | `large-v3-turbo` | Any faster-whisper model name |
 | `device` / `compute_type` | `cuda` / `float16` | Use `cpu` / `int8` without an NVIDIA GPU |
 | `language` | `en` | Language code, or `""` to auto-detect |
-| `punctuation` | `auto` | `auto` = the model punctuates; `spoken` = you say the punctuation (see below) |
+| `punctuation` | `auto` | `auto`, `spoken` or `both` (see Spoken punctuation) |
 | `input_device` | `null` | Microphone name or number from `python -m dictation --list-devices` |
 | `keep_mic_open` | `true` | Keeps the microphone open so the first word is never clipped |
 | `beep` | `true` | Short tones when recording starts and stops |
 
 ## Spoken punctuation
 
-With `"punctuation": "spoken"` nothing is punctuated unless you say it. The
+The **Punctuation** setting on the General tab has three choices:
+
+| Choice | What you get |
+|---|---|
+| Automatic | The model punctuates; punctuation words you say are typed as words |
+| Spoken only | Nothing is punctuated unless you say it |
+| Automatic, and spoken words too | The model punctuates, and "question mark", "new line" etc. are obeyed as well |
+
+The
 phrases are on the **Spoken punctuation** tab of the settings window, where you
 can add, change or remove them (in `config.json` they are under `spoken_commands`). The defaults are
 "comma", "full stop", "question mark", "exclamation point" / "exclamation mark",

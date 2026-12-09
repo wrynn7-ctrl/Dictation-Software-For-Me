@@ -12,14 +12,13 @@ import hashlib
 import json
 import os
 import shlex
-import subprocess
 import sys
 import time
 from pathlib import Path
 from typing import Callable
 
 from . import hotkey
-from .text import normalize
+from .text import alternatives, normalize
 
 STEP_KINDS = {  # kind -> label shown in the editor
     "text": "Type text",
@@ -40,12 +39,13 @@ def validate(macros: list[dict]) -> None:
     """Raise ValueError with a message for the user if anything is malformed."""
     seen = set()
     for macro in macros:
-        phrase = normalize(str(macro.get("phrase", "")))
-        if not phrase:
+        phrase = str(macro.get("phrase", ""))
+        if not alternatives(phrase):
             raise ValueError("Every macro needs a phrase to say.")
-        if phrase in seen:
-            raise ValueError(f"Two macros use the phrase \"{phrase}\".")
-        seen.add(phrase)
+        for alt in alternatives(phrase):
+            if alt in seen:
+                raise ValueError(f"Two macros use the phrase \"{alt}\".")
+            seen.add(alt)
         steps = macro.get("steps")
         if not isinstance(steps, list) or not steps:
             raise ValueError(f"The macro \"{phrase}\" has no steps.")
@@ -72,18 +72,37 @@ def match(transcript: str, macros: list[dict], prefix: str = "") -> dict | None:
     """The macro whose phrase is exactly what was said (after the command word, if any)."""
     heard = normalize(transcript)
     for macro in macros:
-        if heard and heard == normalize(f"{prefix} {macro['phrase']}"):
+        if heard and any(heard == normalize(f"{prefix} {alt}") for alt in alternatives(macro["phrase"])):
             return macro
     return None
 
 
+def split_target(value: str) -> tuple[str, str]:
+    """Split 'chrome https://mail.google.com' into (program, arguments).
+
+    A whole value that is an existing path (even with spaces) is kept in one piece.
+    """
+    value = value.strip()
+    if os.path.exists(value):
+        return value, ""
+    parts = shlex.split(value, posix=False)
+    if len(parts) < 2:
+        return value.strip('"'), ""
+    return parts[0].strip('"'), value[len(parts[0]):].strip()
+
+
 def open_target(value: str) -> None:
-    """Open a program (optionally with arguments), a file, a folder or a web address."""
-    parts = [p.strip('"') for p in shlex.split(value, posix=False)]
-    if len(parts) > 1 and not os.path.exists(value):
-        subprocess.Popen(parts)  # program plus arguments
-    else:
-        os.startfile(value)  # noqa: S606 (Windows only; uses file associations)
+    """Open a program (optionally with arguments), a file, a folder or a web address.
+
+    Goes through the Windows shell, as the Run box does, so program names such
+    as "chrome" are found even though they are not on the PATH.
+    """
+    import ctypes
+
+    program, arguments = split_target(value)
+    result = ctypes.windll.shell32.ShellExecuteW(None, "open", program, arguments or None, None, 1)
+    if result <= 32:
+        raise OSError(f"Windows could not open \"{program}\" (code {result}). Check the name or path.")
 
 
 def run(steps: list[dict], *, type_text: Callable[[str], None], press_keys: Callable[[str], None],
