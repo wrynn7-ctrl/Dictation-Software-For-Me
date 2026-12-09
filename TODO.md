@@ -73,6 +73,21 @@ is asked for only when adding or editing macros, never to start or dictate.
 - [ ] Linux version, after the Windows version is done
       (needs Linux replacements for typing into windows, the global hotkey and start-at-login)
 
+## Long-term goal: home server with per-device apps
+
+One machine with a GPU runs the speech model; each PC or laptop runs only the
+small interface app and connects to it.
+
+- [ ] Server program that transcribes audio sent by the apps
+- [ ] "Use a server" engine option in the app (alongside the local model)
+- [ ] User accounts on the server: password and/or passkey; a key per device
+- [ ] Encrypted connection between app and server
+- [ ] Each user's settings, vocabulary and shortcuts stored on the server so a
+      new device only needs the app installed and a sign-in
+- [ ] Macros stay tamper-checked on each device even though they sync via the server
+- [ ] Server keeps no audio and logs nothing that was said
+- [ ] Test the GTX 1080 as the server GPU (use `int8` or `float32` precision, not `float16`)
+
 ## Your additions
 
 - [ ] 
