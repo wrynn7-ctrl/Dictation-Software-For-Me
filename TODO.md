@@ -48,12 +48,20 @@ build order, but the order can change.
 
 ### Protecting the command and macro file
 
-- [ ] Keep it outside the repository so it is never uploaded to GitHub
+Goal: nobody can silently change what a spoken command does (e.g. make
+"open Chrome" delete files). Decided: tamper detection plus a passphrase that
+is asked for only when adding or editing macros, never to start or dictate.
+
+- [ ] Keep the file outside the repository so it is never uploaded to GitHub
       (already true: it lives in `%APPDATA%\Dictation`)
-- [ ] Encrypt it so it cannot be read or copied off the PC by another account
-- [ ] Detect tampering: refuse to load a file changed outside the app
-- [ ] Require a passphrase or Windows sign-in prompt to add or change macros
-- [ ] Decide: passphrase at app start vs Windows Hello / Credential Manager
+- [ ] Sign the file whenever it is saved; the passphrase unlocks the signing key
+- [ ] Check the signature at every start, with no passphrase needed
+- [ ] If the check fails: refuse to run any macro and show a clear warning
+- [ ] Ask for the passphrase only to add, edit or delete macros and commands
+- [ ] Store the checking key where changing it needs Windows administrator
+      approval, so an intruder cannot swap in their own key
+- [ ] Install the app itself somewhere that needs administrator approval to modify
+- [ ] Decide what happens if the passphrase is forgotten (e.g. reset wipes all macros)
 
 ## Later / ideas
 
