@@ -15,12 +15,36 @@ DEFAULT_SPOKEN = {
     "new paragraph": "\n\n",
 }
 _TRAILING = ",.;:!?…"
+# Voice command -> default phrase. Said on its own, the phrase is obeyed, not typed.
+DEFAULT_VOICE_COMMANDS = {
+    "scratch": "scratch that",  # delete the last phrase typed
+    "sleep": "go to sleep",  # keep listening but type nothing until woken
+    "wake": "wake up",
+    "stop": "stop listening",  # close the microphone
+}
+
 _NO_SPACE_BEFORE = set(",.;:!?)]}\n")
 _NO_SPACE_AFTER = set("([{\n")
 _DASHES = {"-", "–", "—"}
 
 # Shown to the speech model so it writes punctuation words out instead of symbols.
 SPOKEN_PROMPT = "hello comma this is a test full stop new line is it working question mark"
+
+
+def normalize(phrase: str) -> str:
+    """Lower-case words only, for comparing what was heard with a command phrase."""
+    kept = "".join(c if c.isalnum() or c in "' " else " " for c in phrase.lower())
+    return " ".join(kept.split())
+
+
+def match_command(transcript: str, commands: dict[str, str]) -> str | None:
+    """Return the voice command if the whole phrase is exactly its trigger."""
+    heard = normalize(transcript)
+    if heard:
+        for action, phrase in commands.items():
+            if heard == normalize(phrase):
+                return action
+    return None
 
 
 def prepare(transcript: str) -> str:
@@ -48,6 +72,13 @@ class Formatter:
         self._commands = {tuple(phrase.lower().split()): typed for phrase, typed in commands.items() if phrase.strip()}
         self._max_words = max(map(len, self._commands), default=1)
         self._capitalize_next = True
+
+    def snapshot(self) -> bool:
+        return self._capitalize_next
+
+    def restore(self, snapshot: bool) -> None:
+        """Go back to the state before a phrase that has since been deleted."""
+        self._capitalize_next = snapshot
 
     def format(self, transcript: str) -> str:
         if self.punctuation == "auto":

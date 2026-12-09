@@ -14,12 +14,14 @@ from typing import Callable
 from . import hotkey
 from .audio import SAMPLE_RATE, Recorder
 from .config import Config
-from .text import Formatter
+from .text import Formatter, match_command
 
 MIN_SECONDS = 0.3  # shorter clips are accidental key taps
 
-LOADING, OFF, READY, RECORDING, TRANSCRIBING, ERROR = (
-    "loading", "off", "ready", "recording", "transcribing", "error",
+HISTORY = 50  # phrases "scratch that" can step back through
+
+LOADING, OFF, READY, RECORDING, TRANSCRIBING, SLEEPING, ERROR = (
+    "loading", "off", "ready", "recording", "transcribing", "sleeping", "error",
 )
 
 
@@ -33,6 +35,12 @@ def _default_typer(text: str) -> None:
     from .typer import type_text
 
     type_text(text)
+
+
+def _default_vad():
+    from .vad import SileroVad
+
+    return SileroVad()
 
 
 def _default_beep(freq: int) -> None:
@@ -56,6 +64,7 @@ class Controller:
         typer: Callable[[str], None] = _default_typer,
         listen=hotkey.listen,
         beep: Callable[[int], None] = _default_beep,
+        vad_factory: Callable[[], Callable] = _default_vad,
     ):
         self.cfg = cfg
         self.state = LOADING
@@ -69,6 +78,10 @@ class Controller:
         self._engine = None
         self._listener = None
         self._recording = False
+        self._vad_factory = vad_factory
+        self._segmenter = None  # set while listening in continuous mode
+        self._asleep = False
+        self._typed: list[tuple[str, bool]] = []  # (text, formatter state before it)
 
     # -- called from any thread ---------------------------------------------
     def start(self) -> None:
@@ -160,10 +173,20 @@ class Controller:
                 self._disable()
                 self._enable()
         elif kind == "hotkey" and self._listener is not None:
-            if command[1] == hotkey.START and not self._recording:
+            if self.cfg.mode == "continuous":  # every press flips listening on or off
+                if self._segmenter is None:
+                    self._start_listening()
+                else:
+                    self._stop_listening()
+            elif command[1] == hotkey.START and not self._recording:
                 self._start_recording()
             elif command[1] == hotkey.STOP and self._recording:
                 self._finish_recording()
+        elif kind == "audio" and self._segmenter is not None:
+            for phrase in self._segmenter.feed(command[1]):
+                if self._segmenter is None:  # a voice command just stopped listening
+                    break
+                self._transcribe_and_act(phrase)
 
     def _enable(self) -> None:
         try:
@@ -186,6 +209,10 @@ class Controller:
         if self._recording:
             self._recorder.stop()  # discard
             self._recording = False
+        if self._segmenter is not None:
+            self._recorder.stream_to(None)
+            self._segmenter = None
+        self._asleep = False
         self._recorder.close()
 
     def _start_recording(self) -> None:
@@ -200,14 +227,74 @@ class Controller:
         self._recording = False
         if self.cfg.beep:
             self._beep(660)
-        try:
-            seconds = len(audio) / SAMPLE_RATE
-            if seconds < MIN_SECONDS:
-                return
-            self._set(TRANSCRIBING)
-            started = time.perf_counter()
-            text = self._formatter.format(self._engine.transcribe(audio))
-            self._on_phrase(text, seconds, time.perf_counter() - started)
-            self._typer(text)
-        finally:
+        if len(audio) / SAMPLE_RATE >= MIN_SECONDS:
+            self._transcribe_and_act(audio)
+        else:
             self._set(READY)
+
+    # -- continuous mode ----------------------------------------------------------
+    def _start_listening(self) -> None:
+        from .vad import Segmenter
+
+        self._segmenter = Segmenter(self._vad_factory(), pause_s=self.cfg.pause_seconds)
+        self._asleep = False
+        self._recorder.stream_to(lambda block: self._commands.put(("audio", block)))
+        self._set(RECORDING)
+        if self.cfg.beep:
+            self._beep(880)
+
+    def _stop_listening(self) -> None:
+        self._recorder.stream_to(None)
+        unfinished = self._segmenter.flush()
+        asleep, self._segmenter, self._asleep = self._asleep, None, False
+        if self.cfg.beep:
+            self._beep(660)
+        if unfinished is not None and not asleep:
+            self._transcribe_and_act(unfinished)  # type what was said before the key press
+        self._set(READY)
+
+    # -- from audio to action -------------------------------------------------------
+    def _resting_state(self) -> str:
+        if self._segmenter is None:
+            return READY
+        return SLEEPING if self._asleep else RECORDING
+
+    def _transcribe_and_act(self, audio) -> None:
+        try:
+            if not self._asleep:
+                self._set(TRANSCRIBING)
+            started = time.perf_counter()
+            transcript = self._engine.transcribe(audio)
+            took = time.perf_counter() - started
+            command = match_command(transcript, self.cfg.voice_commands)
+            if self._asleep:
+                if command == "wake":
+                    self._asleep = False
+                    if self.cfg.beep:
+                        self._beep(880)
+                return
+            if command == "scratch":
+                self._scratch()
+            elif command == "sleep" and self._segmenter is not None:
+                self._asleep = True
+                if self.cfg.beep:
+                    self._beep(440)
+            elif command == "stop" and self._segmenter is not None:
+                self._stop_listening()
+            elif command in (None, "sleep", "stop", "wake"):  # not a command here: ordinary words
+                before = self._formatter.snapshot()
+                text = self._formatter.format(transcript)
+                self._on_phrase(text, len(audio) / SAMPLE_RATE, took)
+                if text:
+                    self._typer(text)
+                    self._typed = (self._typed + [(text, before)])[-HISTORY:]
+        finally:
+            self._set(self._resting_state())
+
+    def _scratch(self) -> None:
+        """Delete the most recent phrase by pressing Backspace once per character."""
+        if not self._typed:
+            return
+        text, before = self._typed.pop()
+        self._typer("\b" * len(text))
+        self._formatter.restore(before)

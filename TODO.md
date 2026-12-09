@@ -17,18 +17,21 @@ build order, but the order can change.
 - [x] Option to start with Windows
 - [x] Confirmed working on the real PC
 
-## Milestone 3: live dictation and spoken commands
+## Milestone 3: live dictation and voice commands (built; needs checking on Windows)
 
-- [ ] Continuous dictation: text typed phrase by phrase at each pause (no hotkey held)
-- [ ] "Scratch that" to delete the last phrase
-- [ ] Turn dictation on/off by voice
+- [x] Continuous dictation: text typed phrase by phrase at each pause (no hotkey held)
+- [x] "Scratch that" to delete the last phrase
+- [x] Sleep and wake by voice ("go to sleep" / "wake up"); "stop listening" closes the microphone
+- [x] Voice command phrases editable in the settings window
+- [ ] Confirm all of the above work on the real PC
 
 ## Milestone 4: vocabulary, corrections and shortcut phrases
 
 - [ ] Custom word list that biases the model toward your names and jargon
 - [ ] "Correct that": fix the last phrase and remember the fix
 - [ ] "Add word" by voice
-- [ ] Shortcut phrases that expand to longer user-defined text
+- [ ] Shortcut phrases (plain text expansions): say a short trigger, the full
+      user-defined text is typed. Build these first in this milestone
 - [ ] Pronunciations: "sounds like X → write Y" rules
   - e.g. always write "EMDR" as the letters
   - names whose spelling does not match how they are said

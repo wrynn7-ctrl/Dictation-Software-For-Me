@@ -17,8 +17,16 @@ from .config import Config
 COLORS = {
     ctl.LOADING: "#d98a00", ctl.TRANSCRIBING: "#d98a00",
     ctl.READY: "#2e9e4f", ctl.RECORDING: "#d92b2b",
+    ctl.SLEEPING: "#3b6fd4",
     ctl.OFF: "#7a7a7a", ctl.ERROR: "#7a7a7a",
 }
+
+
+MODE_LABELS = [
+    ("hold", "Hold to talk"),
+    ("toggle", "Press to start, press again to type"),
+    ("continuous", "Continuous: types at every pause"),
+]
 
 
 def make_icon(state: str) -> QIcon:
@@ -48,10 +56,16 @@ def make_icon(state: str) -> QIcon:
 
 
 def status_text(state: str, cfg: Config) -> str:
-    verb = "hold" if cfg.mode == "hold" else "press"
+    ready = {
+        "hold": f"On: hold {cfg.hotkey} to dictate",
+        "toggle": f"On: press {cfg.hotkey} to dictate",
+        "continuous": f"On: press {cfg.hotkey} to start listening",
+    }[cfg.mode]
+    wake = cfg.voice_commands.get("wake") or "wake up"
     return {
         ctl.LOADING: "Loading speech model…",
-        ctl.READY: f"On: {verb} {cfg.hotkey} to dictate",
+        ctl.READY: ready,
+        ctl.SLEEPING: f"Asleep: say \"{wake}\"",
         ctl.RECORDING: "Listening…",
         ctl.TRANSCRIBING: "Transcribing…",
         ctl.OFF: "Off",
@@ -82,7 +96,7 @@ class Tray(QObject):
         mode_menu = self.menu.addMenu("Hotkey mode")
         group = QActionGroup(mode_menu)
         self.mode_actions = {}
-        for mode, label in (("hold", "Hold to talk"), ("toggle", "Press to start, press to stop")):
+        for mode, label in MODE_LABELS:
             action = mode_menu.addAction(label)
             action.setCheckable(True)
             action.setChecked(cfg.mode == mode)
@@ -122,7 +136,7 @@ class Tray(QObject):
         self.tray.setIcon(self.icons[state])
         self.tray.setToolTip(f"Dictation: {text}")
         self.status.setText(text)
-        self.enabled.setChecked(state in (ctl.READY, ctl.RECORDING, ctl.TRANSCRIBING))
+        self.enabled.setChecked(state in (ctl.READY, ctl.RECORDING, ctl.TRANSCRIBING, ctl.SLEEPING))
         self.enabled.setEnabled(state != ctl.LOADING)
 
     def show_notice(self, message: str) -> None:

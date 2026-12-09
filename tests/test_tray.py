@@ -111,3 +111,25 @@ def test_tray_applies_settings(app, tmp_path):
     assert t.controller.calls[-1][0] == "config" and t.cfg.mode == "toggle"
     assert t.settings_dialog is None
     t.exit()
+
+
+def test_settings_voice_commands_and_pause(app, monkeypatch):
+    dialog = settings.SettingsDialog(config.Config(), microphones=list)
+    dialog.mode.setCurrentIndex(dialog.mode.findData("continuous"))
+    dialog.pause.setValue(1.2)
+    dialog.voice.item(0, 0).setText("Delete  That")
+    cfg = dialog.new_config()
+    assert (cfg.mode, cfg.pause_seconds, cfg.voice_commands["scratch"]) == ("continuous", 1.2, "delete that")
+    assert cfg.voice_commands["wake"] == "wake up"
+    dialog.voice.item(2, 0).setText("")  # sleep without a wake phrase
+    with pytest.raises(ValueError, match="wake phrase"):
+        dialog.new_config()
+    dialog.voice.item(2, 0).setText("delete that")
+    with pytest.raises(ValueError, match="same phrase"):
+        dialog.new_config()
+
+
+def test_status_text_for_new_states():
+    cfg = config.Config(mode="continuous")
+    assert "start listening" in tray.status_text(ctl.READY, cfg)
+    assert tray.status_text(ctl.SLEEPING, cfg) == 'Asleep: say "wake up"'

@@ -6,13 +6,19 @@ import os
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
-from .text import DEFAULT_SPOKEN
+from .text import DEFAULT_SPOKEN, DEFAULT_VOICE_COMMANDS
+
+
+MODES = ("hold", "toggle", "continuous")
 
 
 @dataclass
 class Config:
     hotkey: str = "ctrl+shift+space"
-    mode: str = "hold"  # "hold" = talk while held, "toggle" = press to start/stop
+    # "hold" = talk while held; "toggle" = press, talk, press, then it types;
+    # "continuous" = press to start, types at every pause, press to stop
+    mode: str = "hold"
+    pause_seconds: float = 0.7  # continuous mode: quiet time that ends a phrase
     model: str = "large-v3-turbo"
     device: str = "cuda"  # "cuda" or "cpu"
     compute_type: str = "float16"
@@ -21,13 +27,17 @@ class Config:
     beam_size: int = 5
     # Spoken phrase -> text typed, when punctuation is "spoken". "\n" is Enter.
     spoken_commands: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_SPOKEN))
+    # Voice command -> phrase that triggers it ("" turns that command off).
+    voice_commands: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_VOICE_COMMANDS))
     input_device: str | int | None = None  # None = Windows default microphone
     keep_mic_open: bool = True  # avoids clipping the first word
     beep: bool = True
 
     def validate(self) -> None:
-        if self.mode not in ("hold", "toggle"):
-            raise ValueError(f'mode must be "hold" or "toggle", not {self.mode!r}')
+        if self.mode not in MODES:
+            raise ValueError(f"mode must be one of {', '.join(MODES)}, not {self.mode!r}")
+        if not 0.2 <= self.pause_seconds <= 5:
+            raise ValueError("pause_seconds must be between 0.2 and 5")
         if self.punctuation not in ("auto", "spoken"):
             raise ValueError(f'punctuation must be "auto" or "spoken", not {self.punctuation!r}')
 

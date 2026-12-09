@@ -113,11 +113,15 @@ class _FakeRecorder:
     def close(self): self.opened = False
     def start(self): pass
     def stop(self): return np.zeros(16_000, dtype=np.float32)
+    def stream_to(self, sink): self.sink = sink
 
 
 class _FakeEngine:
     device = "cuda"
-    def transcribe(self, audio): return " Hello, world. "
+    def __init__(self, script=()):
+        self.script = list(script)  # what to "hear" next; then the default
+    def transcribe(self, audio):
+        return self.script.pop(0) if self.script else " Hello, world. "
 
 
 class _Rig:
@@ -128,6 +132,7 @@ class _Rig:
             config.Config(**cfg), on_state=self.states.append, on_notice=self.notices.append,
             engine_factory=engine_factory, recorder_factory=lambda cfg: self.recorder, typer=self.typed.append,
             listen=self._listen, beep=lambda freq: None,
+            vad_factory=lambda: (lambda frame: float(np.abs(frame).max() > 0.1)),  # loud = speech
         )
         self.controller.start()
 
@@ -140,6 +145,17 @@ class _Rig:
         listener.mode, listener.press = mode, on_action
         self.listeners.append(listener)
         return listener
+
+    def until(self, condition):
+        deadline = _time.time() + 2
+        while not condition():
+            assert _time.time() < deadline, "timed out"
+            _time.sleep(0.005)
+
+    def say(self, seconds=1.0):
+        """A burst of 'speech' followed by a pause long enough to end the phrase."""
+        self.recorder.sink(np.ones(int(seconds * 16_000), dtype=np.float32))
+        self.recorder.sink(np.zeros(16_000, dtype=np.float32))
 
     def wait(self, state):
         deadline = _time.time() + 2
@@ -245,3 +261,90 @@ def test_startup_command(tmp_path):
     (tmp_path / "pythonw.exe").touch()
     assert startup.command(str(tmp_path / "python.exe"), launcher) == f'"{tmp_path / "pythonw.exe"}" "{launcher}"'
     assert startup.LAUNCHER.exists()
+
+
+def test_backspace_key_events():
+    assert typer.key_events("\b") == [(typer.VK_BACK, 0, 0), (typer.VK_BACK, 0, typer.KEYEVENTF_KEYUP)]
+
+
+def test_match_command():
+    from dictation.text import DEFAULT_VOICE_COMMANDS, match_command
+    assert match_command(" Scratch that. ", DEFAULT_VOICE_COMMANDS) == "scratch"
+    assert match_command("Wake up!", DEFAULT_VOICE_COMMANDS) == "wake"
+    assert match_command("please scratch that", DEFAULT_VOICE_COMMANDS) is None  # must be the whole phrase
+    assert match_command("...", DEFAULT_VOICE_COMMANDS) is None
+    assert match_command("scratch that", {"scratch": ""}) is None  # switched off
+
+
+def test_segmenter_splits_at_pauses():
+    from dictation.vad import FRAME, Segmenter
+    loud, quiet = np.ones(FRAME, dtype=np.float32), np.zeros(FRAME, dtype=np.float32)
+    seg = Segmenter(lambda frame: float(frame[0]), pause_s=0.5, preroll_s=0.064, min_speech_s=0.2)
+    stream = np.concatenate([quiet] * 10 + [loud] * 30 + [quiet] * 20 + [loud] * 2 + [quiet] * 20 + [loud] * 10)
+    phrases = []
+    for start in range(0, len(stream), 1600):  # microphone-sized blocks, not frame-aligned
+        phrases += seg.feed(stream[start:start + 1600])
+    assert len(phrases) == 1  # the 2-frame click is ignored; the last burst has not ended yet
+    assert len(phrases[0]) == (2 + 30 + 16) * FRAME  # pre-roll + speech + the pause that ended it
+    assert phrases[0][:2 * FRAME].max() == 0 and phrases[0][2 * FRAME] == 1
+    assert len(seg.flush()) == (2 + 10) * FRAME and seg.flush() is None
+
+
+def test_segmenter_cuts_very_long_phrases():
+    from dictation.vad import FRAME, Segmenter
+    seg = Segmenter(lambda frame: 1.0, max_s=1.0)
+    assert len(seg.feed(np.ones(16_000 * 3, dtype=np.float32))) >= 2
+
+
+def test_continuous_mode_types_at_each_pause():
+    rig = _Rig(mode="continuous")
+    rig.wait(ctl.READY)
+    rig.listeners[0].press(START)
+    rig.wait(ctl.RECORDING)
+    rig.say()
+    rig.say()
+    rig.until(lambda: len(rig.typed) == 2)
+    rig.wait(ctl.RECORDING)  # still listening, no key held
+    rig.recorder.sink(np.ones(16_000, dtype=np.float32))  # mid-sentence...
+    rig.listeners[0].press(STOP)  # ...when the hotkey stops listening
+    rig.wait(ctl.READY)
+    assert len(rig.typed) == 3 and rig.recorder.sink is None
+    rig.controller.quit()
+
+
+def test_scratch_that_and_sleep():
+    heard = ["One.", "Two.", "Scratch that.", "scratch that", "Go to sleep.", "ignored", "Wake up.", "Three.", "Stop listening"]
+    rig = _Rig(engine_factory=lambda cfg: _FakeEngine(heard), mode="continuous")
+    rig.wait(ctl.READY)
+    rig.listeners[0].press(START)
+    rig.wait(ctl.RECORDING)
+    for _ in range(4):
+        rig.say()
+    rig.until(lambda: len(rig.typed) == 4)
+    assert rig.typed == ["One. ", "Two. ", "\b" * 5, "\b" * 5]  # each scratch removes one more phrase
+    rig.say()
+    rig.wait(ctl.SLEEPING)
+    rig.say()  # "ignored" while asleep
+    rig.say()  # "Wake up."
+    rig.wait(ctl.RECORDING)
+    rig.say()
+    rig.until(lambda: len(rig.typed) == 5)
+    assert rig.typed[-1] == "Three. "
+    rig.say()  # "Stop listening"
+    rig.wait(ctl.READY)
+    assert rig.recorder.sink is None and len(rig.typed) == 5
+    rig.listeners[0].press(START)  # the hotkey starts it again after a voice stop
+    rig.wait(ctl.RECORDING)
+    rig.controller.quit()
+
+
+def test_scratch_restores_capitalisation_in_spoken_mode():
+    heard = ["hello full stop", "more words", "scratch that", "again"]
+    rig = _Rig(engine_factory=lambda cfg: _FakeEngine(heard), punctuation="spoken")
+    rig.wait(ctl.READY)
+    for _ in heard:
+        rig.listeners[0].press(START)
+        rig.listeners[0].press(STOP)
+    rig.until(lambda: len(rig.typed) == 4)
+    assert rig.typed == ["Hello. ", "More words ", "\b" * 11, "Again "]
+    rig.controller.quit()

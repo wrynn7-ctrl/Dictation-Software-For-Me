@@ -24,6 +24,7 @@ class Recorder:
         self._preroll: deque[np.ndarray] = deque(maxlen=max(1, round(preroll_s * SAMPLE_RATE / BLOCK)))
         self._chunks: list[np.ndarray] = []
         self._recording = False
+        self._sink = None
         self._stream = None
 
     # -- stream handling (needs a real microphone) ------------------------
@@ -48,11 +49,23 @@ class Recorder:
 
     # -- buffering (pure logic) -------------------------------------------
     def feed(self, block: np.ndarray) -> None:
+        sink = self._sink
+        if sink is not None:
+            sink(block)
+            return
         with self._lock:
             if self._recording:
                 self._chunks.append(block)
             else:
                 self._preroll.append(block)
+
+    def stream_to(self, sink) -> None:
+        """Send every microphone block to `sink` (continuous mode); None stops."""
+        if sink is not None and not self.keep_open:
+            self.open()
+        self._sink = sink
+        if sink is None and not self.keep_open:
+            self.close()
 
     def start(self) -> None:
         if not self.keep_open:

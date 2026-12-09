@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGroupBox, QHBoxLayout,
+    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout,
     QHeaderView, QKeySequenceEdit, QLabel, QLineEdit, QMessageBox, QPushButton, QTableWidget,
     QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
@@ -17,6 +18,12 @@ from .config import Config
 DEFAULT_MIC = "Windows default"
 MODELS = ["large-v3-turbo", "large-v3", "medium", "small", "base"]
 COMPUTE_TYPES = ["float16", "int8_float16", "int8"]
+VOICE_ACTIONS = [  # (action, what it does)
+    ("scratch", "Delete the last phrase typed"),
+    ("sleep", "Stop typing but keep listening (continuous mode)"),
+    ("wake", "Start typing again after sleeping"),
+    ("stop", "Stop listening and close the microphone (continuous mode)"),
+]
 
 
 def hotkey_to_qt(combo: str) -> QKeySequence:
@@ -68,7 +75,8 @@ class SettingsDialog(QDialog):
 
         tabs = QTabWidget()
         tabs.addTab(self._general_tab(microphones), "General")
-        tabs.addTab(self._commands_tab(), "Spoken commands")
+        tabs.addTab(self._commands_tab(), "Spoken punctuation")
+        tabs.addTab(self._voice_tab(), "Voice commands")
         tabs.addTab(self._advanced_tab(), "Advanced")
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
@@ -84,7 +92,17 @@ class SettingsDialog(QDialog):
         cfg = self.cfg
         self.hotkey = QKeySequenceEdit(hotkey_to_qt(cfg.hotkey))
         self.hotkey.setMaximumSequenceLength(1)
-        self.mode = _combo([("Hold to talk", "hold"), ("Press to start, press to stop", "toggle")], cfg.mode)
+        from .tray import MODE_LABELS
+
+        self.mode = _combo([(label, mode) for mode, label in MODE_LABELS], cfg.mode)
+        self.pause = QDoubleSpinBox()
+        self.pause.setRange(0.2, 5.0)
+        self.pause.setSingleStep(0.1)
+        self.pause.setDecimals(1)
+        self.pause.setSuffix(" seconds")
+        self.pause.setValue(cfg.pause_seconds)
+        self.pause.setToolTip("Continuous mode: how long you stop speaking before the phrase is typed. "
+                              "Shorter is faster but may split sentences.")
         self.punctuation = _combo(
             [("Automatic", "auto"), ("Spoken (say \"comma\", \"full stop\"…)", "spoken")], cfg.punctuation
         )
@@ -102,6 +120,7 @@ class SettingsDialog(QDialog):
         hint.setWordWrap(True)
         form.addRow("", hint)
         form.addRow("Hotkey mode", self.mode)
+        form.addRow("Pause that ends a phrase", self.pause)
         form.addRow("Punctuation", self.punctuation)
         form.addRow("Microphone", self.microphone)
         form.addRow("", self.beep)
@@ -128,13 +147,35 @@ class SettingsDialog(QDialog):
         page = QWidget()
         layout = QVBoxLayout(page)
         note = QLabel(
-            "Used when punctuation is set to Spoken. Double-click a cell to change it. "
+            "Used when punctuation is set to Spoken; these can be said mid-sentence. Double-click a cell to change it. "
             "Type \\n for the Enter key."
         )
         note.setWordWrap(True)
         layout.addWidget(note)
         layout.addWidget(self.commands)
         layout.addLayout(row)
+        return page
+
+    def _voice_tab(self) -> QWidget:
+        self.voice = QTableWidget(len(VOICE_ACTIONS), 2)
+        self.voice.setHorizontalHeaderLabels(["When I say", "Do this"])
+        self.voice.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.voice.verticalHeader().hide()
+        for row, (action, description) in enumerate(VOICE_ACTIONS):
+            self.voice.setItem(row, 0, QTableWidgetItem(self.cfg.voice_commands.get(action, "")))
+            label = QTableWidgetItem(description)
+            label.setFlags(label.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            self.voice.setItem(row, 1, label)
+
+        note = QLabel(
+            "Say the phrase on its own, with a pause before and after, and it is obeyed "
+            "instead of typed. Double-click a phrase to change it; leave it empty to turn that command off."
+        )
+        note.setWordWrap(True)
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.addWidget(note)
+        layout.addWidget(self.voice)
         return page
 
     def _advanced_tab(self) -> QWidget:
@@ -201,6 +242,16 @@ class SettingsDialog(QDialog):
                 raise ValueError(f"The spoken command \"{phrase}\" is listed twice.")
             commands[phrase] = typed
 
+        voice = {
+            action: " ".join(self.voice.item(row, 0).text().lower().split())
+            for row, (action, _) in enumerate(VOICE_ACTIONS)
+        }
+        used = [phrase for phrase in voice.values() if phrase]
+        if len(set(used)) != len(used):
+            raise ValueError("Two voice commands use the same phrase.")
+        if voice["sleep"] and not voice["wake"]:
+            raise ValueError("The sleep command needs a wake phrase too, or there is no way to wake by voice.")
+
         def value(box: QComboBox):
             if box.isEditable() and box.currentText() != box.itemText(box.currentIndex()):
                 return box.currentText().strip()
@@ -211,6 +262,7 @@ class SettingsDialog(QDialog):
             hotkey=combo, mode=self.mode.currentData(), punctuation=self.punctuation.currentData(),
             input_device=self.microphone.currentData(), beep=self.beep.isChecked(),
             keep_mic_open=self.keep_mic_open.isChecked(), spoken_commands=commands,
+            pause_seconds=round(self.pause.value(), 1), voice_commands=voice,
             model=value(self.model), device=self.device.currentData(),
             compute_type=value(self.compute_type), language=self.language.text().strip(),
         )

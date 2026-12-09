@@ -4,9 +4,9 @@ Local, private speech-to-text for Windows: hold a hotkey, speak, and the text is
 typed into whichever window is active. Transcription runs on your own GPU with
 [faster-whisper](https://github.com/SYSTRAN/faster-whisper); no audio leaves the PC.
 
-**Status: milestone 2** (tray app). Live pause-based dictation, vocabulary,
-corrections, shortcut phrases and macros come in later milestones; see
-[TODO.md](TODO.md).
+**Status: milestone 3** (continuous dictation and voice commands).
+Vocabulary, corrections, shortcut phrases and macros come in later milestones;
+see [TODO.md](TODO.md).
 
 ## Setup (Windows, NVIDIA GPU)
 
@@ -33,6 +33,7 @@ start downloads the speech model (about 1.6 GB), during which the icon is amber.
 | Green | On and ready: hold **Ctrl+Shift+Space**, speak, release |
 | Red | Listening |
 | Amber | Loading the model, or transcribing |
+| Blue | Asleep: listening only for "wake up" |
 | Grey, struck through | Off, or something went wrong |
 
 Left-click the icon to turn dictation on or off. Right-click for the menu:
@@ -50,6 +51,38 @@ python -m dictation --console
 
 If a notification says the GPU could not be used, the details are in the log.
 
+## Ways to dictate
+
+Choose one under **Hotkey mode** in the tray menu or the settings window.
+
+| Mode | How it works |
+|---|---|
+| Hold to talk | Hold the hotkey, speak, release; the text is typed on release |
+| Press to start, press again to type | Press, speak for as long as you like, press again |
+| Continuous | Press once to start listening. Each phrase is typed when you pause. Press again to stop |
+
+In continuous mode the length of pause that ends a phrase is adjustable
+(default 0.7 seconds). Shorter feels faster but may split a sentence in two.
+
+## Voice commands
+
+Say one of these on its own, with a pause before and after, and it is obeyed
+instead of typed. The phrases can be changed, or switched off, on the
+**Voice commands** tab of the settings window.
+
+| Say | What happens |
+|---|---|
+| "scratch that" | Deletes the last phrase typed. Say it again to delete the one before |
+| "go to sleep" | Continuous mode: keeps listening but types nothing |
+| "wake up" | Starts typing again |
+| "stop listening" | Continuous mode: closes the microphone; press the hotkey to resume |
+
+"Scratch that" presses Backspace once per character, so it only works properly
+if the cursor is still at the end of what was dictated.
+
+While asleep, speech is still transcribed on your PC to listen for the wake
+phrase, but nothing is typed or kept.
+
 ## Settings
 
 Right-click the tray icon and choose **Settings…**. Changes apply as soon as
@@ -61,7 +94,8 @@ run, which can also be edited by hand (restart the app afterwards):
 | Setting | Default | Meaning |
 |---|---|---|
 | `hotkey` | `ctrl+shift+space` | Modifiers plus one key, e.g. `f9`, `ctrl+alt+d` |
-| `mode` | `hold` | `hold` = talk while held; `toggle` = press to start, press to stop |
+| `mode` | `hold` | `hold`, `toggle` or `continuous` (see Ways to dictate) |
+| `pause_seconds` | `0.7` | Continuous mode: quiet time that ends a phrase |
 | `model` | `large-v3-turbo` | Any faster-whisper model name |
 | `device` / `compute_type` | `cuda` / `float16` | Use `cpu` / `int8` without an NVIDIA GPU |
 | `language` | `en` | Language code, or `""` to auto-detect |
@@ -73,7 +107,7 @@ run, which can also be edited by hand (restart the app afterwards):
 ## Spoken punctuation
 
 With `"punctuation": "spoken"` nothing is punctuated unless you say it. The
-phrases are on the **Spoken commands** tab of the settings window, where you
+phrases are on the **Spoken punctuation** tab of the settings window, where you
 can add, change or remove them (in `config.json` they are under `spoken_commands`). The defaults are
 "comma", "full stop", "question mark", "exclamation point" / "exclamation mark",
 "colon", "semicolon", "new line" and "new paragraph".
@@ -99,7 +133,7 @@ and after a new paragraph.
 ## Known limits
 
 - Windows running as administrator ignore the typing unless this app is also run as administrator.
-- Text appears after you release the hotkey, not while you speak.
+- Text appears a phrase at a time, after each pause or key release, not word by word.
 
 ## Development
 
@@ -111,5 +145,6 @@ python -m pytest
 ```
 
 The tests cover the hotkey logic, text clean-up, keystroke generation, audio
-buffering, settings, the dictation controller and the tray menu, using
+buffering, pause detection, settings, the dictation controller, the tray
+menu and the settings window, using
 stand-ins for the microphone, model and keyboard; they run on any OS.

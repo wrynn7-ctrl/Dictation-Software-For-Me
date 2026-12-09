@@ -8,6 +8,7 @@ INPUT_KEYBOARD = 1
 KEYEVENTF_KEYUP = 0x0002
 KEYEVENTF_UNICODE = 0x0004
 VK_RETURN = 0x0D
+VK_BACK = 0x08
 _MODIFIER_VKS = (0x10, 0x11, 0x12, 0x5B, 0x5C)  # shift, ctrl, alt, left/right win
 
 
@@ -33,8 +34,9 @@ def key_events(text: str) -> list[tuple[int, int, int]]:
     """Return (virtual_key, scan_code, flags) down/up pairs that type `text`."""
     events: list[tuple[int, int, int]] = []
     for ch in text.replace("\r\n", "\n"):
-        if ch == "\n":
-            events += [(VK_RETURN, 0, 0), (VK_RETURN, 0, KEYEVENTF_KEYUP)]
+        if ch in "\n\b":  # Enter and Backspace are real key presses
+            vk = VK_RETURN if ch == "\n" else VK_BACK
+            events += [(vk, 0, 0), (vk, 0, KEYEVENTF_KEYUP)]
             continue
         units = ch.encode("utf-16-le")  # characters outside the BMP need two units
         for i in range(0, len(units), 2):
