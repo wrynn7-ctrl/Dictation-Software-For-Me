@@ -58,7 +58,8 @@ build order, but the order can change.
 - [x] "What it heard" window for seeing why a phrase did not trigger
 - [x] "Test in 3 seconds" button in the macro editor
 - [x] Punctuation choice: automatic and spoken words together
-- [ ] "Not" operator for phrases: waiting on an example of what it should do
+- [ ] "Not" operator for phrases: probably unnecessary, since only listed phrases
+      ever match; revisit if a real case turns up that `|` cannot handle
 
 ### Protecting the macro file
 
