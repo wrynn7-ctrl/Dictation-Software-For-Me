@@ -1,28 +1,26 @@
 """Clean-up applied to a transcript before it is typed."""
 from __future__ import annotations
 
-# Spoken words -> what to type, used when punctuation is "spoken".
-# Longer phrases are matched before shorter ones.
-SPOKEN = {
-    ("new", "paragraph"): "\n\n",
-    ("new", "line"): "\n",
-    ("newline",): "\n",
-    ("question", "mark"): "?",
-    ("exclamation", "mark"): "!",
-    ("exclamation", "point"): "!",
-    ("full", "stop"): ".",
-    ("semi", "colon"): ";",
-    ("semicolon",): ";",
-    ("period",): ".",
-    ("comma",): ",",
-    ("colon",): ":",
+# Default spoken phrases -> what to type, used when punctuation is "spoken".
+# Users edit their own copy in config.json ("spoken_commands").
+DEFAULT_SPOKEN = {
+    "comma": ",",
+    "full stop": ".",
+    "question mark": "?",
+    "exclamation point": "!",
+    "exclamation mark": "!",
+    "colon": ":",
+    "semicolon": ";",
+    "new line": "\n",
+    "new paragraph": "\n\n",
 }
-_MAX_WORDS = max(len(k) for k in SPOKEN)
 _TRAILING = ",.;:!?…"
+_NO_SPACE_BEFORE = set(",.;:!?)]}\n")
+_NO_SPACE_AFTER = set("([{\n")
 _DASHES = {"-", "–", "—"}
 
 # Shown to the speech model so it writes punctuation words out instead of symbols.
-SPOKEN_PROMPT = "hello comma this is a test period new line is it working question mark"
+SPOKEN_PROMPT = "hello comma this is a test full stop new line is it working question mark"
 
 
 def prepare(transcript: str) -> str:
@@ -44,8 +42,11 @@ def _uncapitalize(word: str) -> str:
 class Formatter:
     """Turns transcripts into text to type, remembering state between phrases."""
 
-    def __init__(self, punctuation: str = "auto"):
+    def __init__(self, punctuation: str = "auto", commands: dict[str, str] | None = None):
         self.punctuation = punctuation
+        commands = DEFAULT_SPOKEN if commands is None else commands
+        self._commands = {tuple(phrase.lower().split()): typed for phrase, typed in commands.items() if phrase.strip()}
+        self._max_words = max(map(len, self._commands), default=1)
         self._capitalize_next = True
 
     def format(self, transcript: str) -> str:
@@ -69,13 +70,15 @@ class Formatter:
         out = ""
         i = 0
         while i < len(words):
-            for n in range(min(_MAX_WORDS, len(words) - i), 0, -1):
-                symbol = SPOKEN.get(tuple(w.lower() for w in words[i:i + n]))
-                if symbol:
+            for n in range(min(self._max_words, len(words) - i), 0, -1):  # longest phrase first
+                symbol = self._commands.get(tuple(w.lower() for w in words[i:i + n]))
+                if symbol is not None:
                     break
-            if symbol:
-                out = out.rstrip(" ") + symbol + ("" if symbol.endswith("\n") else " ")
-                if symbol in (".", "?", "!", "\n\n"):
+            if symbol is not None:
+                if symbol[:1] in _NO_SPACE_BEFORE:
+                    out = out.rstrip(" ")
+                out += symbol + ("" if symbol[-1:] in _NO_SPACE_AFTER else " ")
+                if symbol.endswith((".", "?", "!", "\n\n")):
                     self._capitalize_next = True
                 i += n
                 continue

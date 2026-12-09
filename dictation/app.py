@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
     verb = "Hold" if cfg.mode == "hold" else "Press"
     print(f"{verb} {cfg.hotkey} to dictate. Ctrl+C in this window to exit.")
 
-    formatter = Formatter(cfg.punctuation)
+    formatter = Formatter(cfg.punctuation, cfg.spoken_commands)
     recording = False
     try:
         while True:

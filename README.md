@@ -54,12 +54,26 @@ Settings live in `%APPDATA%\Dictation\config.json`, created on first run.
 
 ## Spoken punctuation
 
-With `"punctuation": "spoken"` nothing is punctuated unless you say it:
-"comma", "period" / "full stop", "question mark", "exclamation point" / "exclamation mark",
-"colon", "semicolon", "new line", "new paragraph". The next word is capitalised
-after a period, question mark, exclamation point or new paragraph.
+With `"punctuation": "spoken"` nothing is punctuated unless you say it. The
+phrases are listed under `spoken_commands` in `config.json`, and you can add,
+change or remove them there (restart the app afterwards). The defaults are
+"comma", "full stop", "question mark", "exclamation point" / "exclamation mark",
+"colon", "semicolon", "new line" and "new paragraph".
 
-- These words are always converted, so "a period of time" becomes "a. Of time".
+```json
+"spoken_commands": {
+  "comma": ",",
+  "full stop": ".",
+  "new line": "\n"
+}
+```
+
+The left side is what you say, the right side is what gets typed (`\n` is
+Enter). Closing punctuation attaches to the word before it and opening
+brackets to the word after. The next word is capitalised after anything ending in `.`, `?` or `!`
+and after a new paragraph.
+
+- A command phrase is always converted, so pick phrases you would not otherwise say.
 - A name at the very start of a phrase can lose its capital mid-sentence.
 - Say punctuation in the same breath as the words before it; said on its own
   after releasing the hotkey, it is typed after a space.

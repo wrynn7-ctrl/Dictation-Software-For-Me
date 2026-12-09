@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
+
+from .text import DEFAULT_SPOKEN
 
 
 @dataclass
@@ -17,6 +19,8 @@ class Config:
     language: str = "en"
     punctuation: str = "auto"  # "auto" = model punctuates, "spoken" = say "comma", "period"...
     beam_size: int = 5
+    # Spoken phrase -> text typed, when punctuation is "spoken". "\n" is Enter.
+    spoken_commands: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_SPOKEN))
     input_device: str | int | None = None  # None = Windows default microphone
     keep_mic_open: bool = True  # avoids clipping the first word
     beep: bool = True
@@ -44,6 +48,8 @@ def load(path: Path | None = None) -> Config:
     known = {f.name for f in fields(Config)}
     cfg = Config(**{k: v for k, v in data.items() if k in known})
     cfg.validate()
+    if known - data.keys():  # settings added by a newer version: show them in the file
+        save(cfg, path)
     return cfg
 
 

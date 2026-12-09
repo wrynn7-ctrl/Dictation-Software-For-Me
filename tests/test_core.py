@@ -74,6 +74,7 @@ def test_config_roundtrip(tmp_path):
     assert config.load(path) == config.Config()  # created with defaults
     path.write_text('{"mode": "toggle", "unknown": 1}')
     assert config.load(path).mode == "toggle"
+    assert "spoken_commands" in path.read_text()  # new settings are written back
     path.write_text('{"mode": "bogus"}')
     with pytest.raises(ValueError):
         config.load(path)
@@ -82,10 +83,16 @@ def test_config_roundtrip(tmp_path):
 def test_spoken_punctuation():
     f = Formatter("spoken")
     assert f.format(" It seems to be working so far, comma. Is there a way") == "It seems to be working so far, is there a way "
-    assert f.format("To do this question mark New line. I'm sure NASA can period") == "to do this?\nI'm sure NASA can. "
+    assert f.format("To do this question mark New line. I'm sure NASA can full stop") == "to do this?\nI'm sure NASA can. "
     assert f.format("New paragraph, it costs $1,000.50 exclamation point") == "\n\nIt costs $1,000.50! "
     assert f.format("next. Phrase") == "Next phrase "
     assert f.format("  ") == ""
+    assert f.format("a period of time") == "a period of time "  # "period" is not a command
+
+
+def test_custom_spoken_commands():
+    f = Formatter("spoken", {"Dot": ".", "open paren": "(", "close paren": ")", "at sign": "@"})
+    assert f.format("Done dot. Comma open paren see at sign me close paren") == "Done. Comma (see @ me) "
 
 
 def test_auto_punctuation_unchanged():
