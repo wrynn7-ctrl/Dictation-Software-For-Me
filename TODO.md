@@ -35,7 +35,7 @@ build order, but the order can change.
 - [x] Pronunciations: "sounds like X → write Y" rules
 - [x] Settings tabs for shortcuts, vocabulary and pronunciations
 - [ ] Confirm all of the above work on the real PC
-- [ ] Decide whether "remember this fix" should be ticked by default
+- [x] "Remember this fix" stays unticked by default (decided)
 
 ## Milestone 5: settings window (GUI)
 
