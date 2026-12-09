@@ -527,3 +527,13 @@ def test_what_it_heard_is_reported():
     assert heard == [("Hello there.", "typed: Hello there."), ("Scratch that.", "command: scratch"),
                      ("Open Chrome.", "failed: cannot open")]
     rig.controller.quit()
+
+
+def test_quotes_and_brackets_hug_the_right_word():
+    from dictation.text import DEFAULT_SPOKEN
+    for mode in ("spoken", "both"):
+        f = Formatter(mode, DEFAULT_SPOKEN, literal_word="word")
+        assert f.format("he said open quote hello there close quote comma and left").strip() in (
+            'He said "hello there", and left', 'he said "hello there", and left')
+        assert f.format("see open paren page two close paren").strip().lower() == "see (page two)"
+    assert Formatter("both", DEFAULT_SPOKEN).format('He said, open quote, hello. Close quote.') == 'He said, "hello." '

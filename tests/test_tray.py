@@ -74,13 +74,13 @@ def test_settings_edit(app):
     dialog.punctuation.setCurrentIndex(dialog.punctuation.findData("spoken"))
     dialog.microphone.setCurrentIndex(dialog.microphone.findData("Headset, MME"))
     dialog.beep.setChecked(False)
-    dialog._add_command("Open  Paren", "(")
+    dialog._add_command("Open  Bracket", "[")
     dialog.commands.item(0, 1).setText("\\n,")  # user types \n, in the cell
     dialog.model.setCurrentText("small")
     cfg = dialog.new_config()
     assert (cfg.hotkey, cfg.mode, cfg.punctuation, cfg.input_device, cfg.beep, cfg.model) == (
         "ctrl+alt+d", "toggle", "spoken", "Headset, MME", False, "small")
-    assert cfg.spoken_commands["open paren"] == "(" and cfg.spoken_commands["comma"] == "\n,"
+    assert cfg.spoken_commands["open bracket"] == "[" and cfg.spoken_commands["comma"] == "\n,"
     assert cfg.spoken_commands["new line"] == "\n"
 
 
@@ -243,3 +243,10 @@ def test_settings_offers_combined_punctuation(app):
     dialog.voice.item(0, 0).setText("undo | edward")  # the same alternative on two commands
     with pytest.raises(ValueError, match="same phrase"):
         dialog.new_config()
+
+
+def test_settings_warns_when_spoken_punctuation_is_unused(app):
+    dialog = settings.SettingsDialog(config.Config(), microphones=list)  # punctuation: auto
+    assert not dialog.spoken_off.isHidden()
+    dialog.punctuation.setCurrentIndex(dialog.punctuation.findData("both"))
+    assert dialog.spoken_off.isHidden()

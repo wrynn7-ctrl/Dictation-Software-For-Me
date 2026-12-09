@@ -13,6 +13,10 @@ DEFAULT_SPOKEN = {
     "semicolon": ";",
     "new line": "\n",
     "new paragraph": "\n\n",
+    "open quote": '"',
+    "close quote": '"',
+    "open paren": "(",
+    "close paren": ")",
 }
 _TRAILING = ",.;:!?…"
 # Voice command -> default phrase. Said on its own, the phrase is obeyed, not typed.
@@ -28,6 +32,21 @@ DEFAULT_VOICE_COMMANDS = {
 _NO_SPACE_BEFORE = set(",.;:!?)]}\n")
 _NO_SPACE_AFTER = set("([{\n")
 _DASHES = {"-", "–", "—"}
+# A symbol whose phrase starts with one of these hugs the next / previous word,
+# so "open quote" and "close quote" can both type the same " character.
+_OPENING_WORDS = {"open", "opening", "begin", "start", "left"}
+_CLOSING_WORDS = {"close", "closing", "end", "right"}
+
+
+_JOIN = "\x00"  # private marker: no space after this token
+
+
+def _hugs(phrase_words: tuple[str, ...], symbol: str) -> tuple[bool, bool]:
+    """(no space before, no space after) for a symbol typed in place of a phrase."""
+    is_symbol = not any(c.isalnum() for c in symbol)
+    before = symbol[:1] in _NO_SPACE_BEFORE or (is_symbol and phrase_words[0] in _CLOSING_WORDS)
+    after = symbol[-1:] in _NO_SPACE_AFTER or (is_symbol and phrase_words[0] in _OPENING_WORDS)
+    return before, after
 
 # Shown to the speech model so it writes punctuation words out instead of symbols.
 SPOKEN_PROMPT = "hello comma this is a test full stop new line is it working question mark"
@@ -208,15 +227,18 @@ class Formatter:
                 out.append(token)
                 i += 1
                 continue
-            if symbol[0] in _NO_SPACE_BEFORE and out:
+            before, after = _hugs(heard, symbol)
+            if before and out:
                 if symbol[0] in _TRAILING:  # spoken punctuation replaces the model's guess there
                     out[-1] = out[-1].rstrip(_TRAILING)
-                out[-1] += symbol
+                out[-1] = out[-1].rstrip(_JOIN) + symbol
             else:
                 out.append(symbol)
+            if after:
+                out[-1] += _JOIN
             capitalize = symbol.endswith((".", "?", "!", "\n\n"))
             i += n
-        return "".join(token + ("" if token[-1] in _NO_SPACE_AFTER else " ") for token in out)
+        return "".join(token.rstrip(_JOIN) + ("" if token.endswith(_JOIN) else " ") for token in out)
 
     def _literal_escape(self, words: list[str], i: int) -> tuple[int, int]:
         """If the escape word is at `i` followed by a punctuation phrase, return
@@ -257,9 +279,10 @@ class Formatter:
             if i < plain_until:  # escaped: type these words as they are
                 symbol = None
             if symbol is not None:
-                if symbol[:1] in _NO_SPACE_BEFORE:
+                before, after = _hugs(tuple(normalize(w) for w in words[i:i + n]), symbol)
+                if before:
                     out = out.rstrip(" ")
-                out += symbol + ("" if symbol[-1:] in _NO_SPACE_AFTER else " ")
+                out += symbol + ("" if after else " ")
                 if symbol.endswith((".", "?", "!", "\n\n")):
                     self._capitalize_next = True
                 elif any(c.isalnum() for c in symbol):  # a shortcut's text counts as words

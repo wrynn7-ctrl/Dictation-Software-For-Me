@@ -196,7 +196,8 @@ class SettingsDialog(QDialog):
             "Spoken punctuation", ("When I say", "Type this"),
             "Used when punctuation (General tab) is set to Spoken only, or to Automatic and spoken "
             "words too. Double-click a cell to change it. Type \\n for the Enter key. "
-            "Use | between different ways of saying it.",
+            "Use | between different ways of saying it. A symbol whose phrase starts with "
+            "\"open\" hugs the next word; one starting with \"close\" hugs the word before.",
             self.cfg.spoken_commands,
         )
         self.commands = self.spoken.table
@@ -212,9 +213,19 @@ class SettingsDialog(QDialog):
         row.addWidget(self.literal_on)
         row.addWidget(self.literal_word)
         row.addStretch()
+        self.spoken_off = QLabel(
+            "<b>These are not in use right now.</b> Punctuation on the General tab is set to Automatic. "
+            "Choose \"Spoken only\" or \"Automatic, and spoken words too\" there to use them."
+        )
+        self.spoken_off.setWordWrap(True)
+        self.spoken_off.setStyleSheet("background:#fff3cd; color:#5c4400; padding:8px; border:1px solid #e0c060;")
+        show = lambda: self.spoken_off.setVisible(self.punctuation.currentData() == "auto")  # noqa: E731
+        self.punctuation.currentIndexChanged.connect(show)
+        show()
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 9)  # the table widget brings its own margins
+        layout.addWidget(self.spoken_off)
         layout.addWidget(self.spoken)
         row.setContentsMargins(11, 0, 11, 0)
         layout.addLayout(row)
