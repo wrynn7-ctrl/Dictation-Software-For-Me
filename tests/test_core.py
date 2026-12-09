@@ -4,7 +4,7 @@ import pytest
 from dictation import config, typer
 from dictation.audio import BLOCK, Recorder
 from dictation.hotkey import START, STOP, HotkeyState, parse
-from dictation.text import prepare
+from dictation.text import Formatter, prepare
 
 CTRL, SHIFT, ALT, SPACE = 0xA2, 0xA0, 0xA4, 0x20
 
@@ -77,3 +77,16 @@ def test_config_roundtrip(tmp_path):
     path.write_text('{"mode": "bogus"}')
     with pytest.raises(ValueError):
         config.load(path)
+
+
+def test_spoken_punctuation():
+    f = Formatter("spoken")
+    assert f.format(" It seems to be working so far, comma. Is there a way") == "It seems to be working so far, is there a way "
+    assert f.format("To do this question mark New line. I'm sure NASA can period") == "to do this?\nI'm sure NASA can. "
+    assert f.format("New paragraph, it costs $1,000.50 exclamation point") == "\n\nIt costs $1,000.50! "
+    assert f.format("next. Phrase") == "Next phrase "
+    assert f.format("  ") == ""
+
+
+def test_auto_punctuation_unchanged():
+    assert Formatter("auto").format(" Hello, world. ") == "Hello, world. "

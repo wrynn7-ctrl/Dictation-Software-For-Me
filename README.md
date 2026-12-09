@@ -47,9 +47,22 @@ Settings live in `%APPDATA%\Dictation\config.json`, created on first run.
 | `model` | `large-v3-turbo` | Any faster-whisper model name |
 | `device` / `compute_type` | `cuda` / `float16` | Use `cpu` / `int8` without an NVIDIA GPU |
 | `language` | `en` | Language code, or `""` to auto-detect |
+| `punctuation` | `auto` | `auto` = the model punctuates; `spoken` = you say the punctuation (see below) |
 | `input_device` | `null` | Microphone name or number from `python -m dictation --list-devices` |
 | `keep_mic_open` | `true` | Keeps the microphone open so the first word is never clipped |
 | `beep` | `true` | Short tones when recording starts and stops |
+
+## Spoken punctuation
+
+With `"punctuation": "spoken"` nothing is punctuated unless you say it:
+"comma", "period" / "full stop", "question mark", "exclamation point" / "exclamation mark",
+"colon", "semicolon", "new line", "new paragraph". The next word is capitalised
+after a period, question mark, exclamation point or new paragraph.
+
+- These words are always converted, so "a period of time" becomes "a. Of time".
+- A name at the very start of a phrase can lose its capital mid-sentence.
+- Say punctuation in the same breath as the words before it; said on its own
+  after releasing the hotkey, it is typed after a space.
 
 ## Known limits
 

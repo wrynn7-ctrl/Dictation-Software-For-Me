@@ -15,6 +15,7 @@ class Config:
     device: str = "cuda"  # "cuda" or "cpu"
     compute_type: str = "float16"
     language: str = "en"
+    punctuation: str = "auto"  # "auto" = model punctuates, "spoken" = say "comma", "period"...
     beam_size: int = 5
     input_device: str | int | None = None  # None = Windows default microphone
     keep_mic_open: bool = True  # avoids clipping the first word
@@ -23,6 +24,8 @@ class Config:
     def validate(self) -> None:
         if self.mode not in ("hold", "toggle"):
             raise ValueError(f'mode must be "hold" or "toggle", not {self.mode!r}')
+        if self.punctuation not in ("auto", "spoken"):
+            raise ValueError(f'punctuation must be "auto" or "spoken", not {self.punctuation!r}')
 
 
 def default_path() -> Path:

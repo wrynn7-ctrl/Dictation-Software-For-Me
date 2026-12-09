@@ -10,7 +10,7 @@ from pathlib import Path
 from . import config as config_mod
 from . import hotkey
 from .audio import SAMPLE_RATE, Recorder
-from .text import prepare
+from .text import Formatter
 
 MIN_SECONDS = 0.3  # shorter clips are accidental key taps
 
@@ -57,6 +57,7 @@ def main(argv: list[str] | None = None) -> int:
     verb = "Hold" if cfg.mode == "hold" else "Press"
     print(f"{verb} {cfg.hotkey} to dictate. Ctrl+C in this window to exit.")
 
+    formatter = Formatter(cfg.punctuation)
     recording = False
     try:
         while True:
@@ -78,9 +79,9 @@ def main(argv: list[str] | None = None) -> int:
                 if seconds < MIN_SECONDS:
                     continue
                 started = time.perf_counter()
-                text = prepare(engine.transcribe(audio))
+                text = formatter.format(engine.transcribe(audio))
                 elapsed = time.perf_counter() - started
-                print(f"[{seconds:.1f}s audio, {elapsed:.2f}s to transcribe] {text or '(nothing heard)'}")
+                print(f"[{seconds:.1f}s audio, {elapsed:.2f}s to transcribe] {text!r}")
                 try:
                     type_text(text)
                 except OSError as exc:

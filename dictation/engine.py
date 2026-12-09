@@ -9,6 +9,7 @@ from typing import Protocol
 import numpy as np
 
 from .config import Config
+from .text import SPOKEN_PROMPT
 
 
 class Engine(Protocol):
@@ -85,6 +86,7 @@ class FasterWhisperEngine:
             beam_size=self.cfg.beam_size,
             vad_filter=vad,  # drops silence, which otherwise causes invented text
             condition_on_previous_text=False,
+            initial_prompt=SPOKEN_PROMPT if self.cfg.punctuation == "spoken" else None,
         )
         return "".join(segment.text for segment in segments)
 
