@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
@@ -92,4 +93,12 @@ def main(argv: list[str] | None = None) -> int:
     except ImportError:
         print("The tray needs PySide6. Run: pip install -r requirements.txt   (or use --console)")
         return 1
-    return run(cfg, path, log_path)
+    code = run(cfg, path, log_path)
+    # End the process outright. Letting Python unwind normally can hang while the
+    # GPU and audio libraries shut down, leaving an invisible copy that blocks restarts.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except Exception:
+            pass
+    os._exit(code)
