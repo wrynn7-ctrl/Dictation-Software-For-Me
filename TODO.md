@@ -3,6 +3,68 @@
 Add items anywhere; tick them with `[x]` when done. Milestones are in planned
 build order, but the order can change.
 
+## Decisions so far
+
+A record of what was chosen and why, so it does not have to be remembered.
+Add to it whenever something is decided.
+
+**Foundations**
+- Windows first; a Linux version after the Windows one is finished.
+- Speech recognition runs locally on the NVIDIA GPU; nothing is sent to a cloud
+  service. The AMD integrated graphics is not used (far too slow).
+- Model: Whisper `large-v3-turbo`. No AI clean-up pass over the text: fastest
+  and most predictable.
+- Built in Python with a Qt tray app and settings window.
+
+**Dictating**
+- Three hotkey modes: hold to talk, press/press, and continuous (types at each pause).
+- Pause that ends a phrase: default 0.7 s; 0.5 s is being tried.
+- The log file records timings only, never what was said. "What it heard"
+  stays in memory unless you press Copy or Save.
+
+**Punctuation**
+- Three choices: Automatic, Spoken only, or Automatic and spoken words too.
+  Spoken punctuation does nothing while the setting is Automatic.
+- "Period" was replaced by "full stop" so that "period" could be said as an
+  ordinary word. Now that "word period" types the word itself, both can be
+  listed as `full stop | period`.
+- Saying "word" before a punctuation word types the word (on by default).
+- A symbol whose phrase starts with "open" hugs the next word; "close" hugs the
+  previous one.
+
+**Commands and matching**
+- A command, shortcut or macro triggers only when its phrase is heard word for
+  word (capitals and punctuation ignored). No near-miss guessing: a wrong
+  command running is worse than one not triggering.
+- `|` lists alternative hearings, e.g. `adword | add word`. No "not" operator:
+  anything not listed never matches, and for mid-sentence rules the longest
+  matching phrase wins, which handles exceptions.
+- Optional command word (off by default, "computer"): when on, voice commands
+  and macros need it; spoken punctuation and shortcuts do not.
+- In the correction box, "remember this fix" starts unticked, so one-off fixes
+  such as "there" → "their" do not become permanent rules.
+
+**Shortcuts and macros**
+- Shortcuts are plain text expansions and are not passphrase-protected.
+- Macros can type, press keys, open things and wait. They are protected by
+  tamper detection, and a passphrase is asked for only when adding or changing
+  them, never to dictate or run one.
+- A forgotten macro passphrase cannot be recovered; reset deletes all macros.
+- Macros belong to each device and do not sync.
+
+**Home server (planned)**
+- One machine with a GPU does the transcription; each PC or laptop runs only
+  the interface app.
+- Sign in once per device with a password; the device then holds its own key.
+- A macro catalog on the server; importing one onto a device shows its steps
+  and needs the macro passphrase. Catalog changes never update a device by themselves.
+- Hardware being considered: MSI Aegis RS2 with RTX 5060 Ti 16 GB, memory to
+  be raised to 32 GB. The old GTX 1080 would also work, more slowly.
+
+**Still open**
+- Whether to stop contacting Hugging Face after the first model download.
+- Whether shortcuts and spoken punctuation should get macro-style protection.
+
 ## Done
 
 - [x] Milestone 1: hotkey → record → transcribe on the GPU → type into the active window
