@@ -156,9 +156,8 @@ is asked for only when adding or editing macros, never to start or dictate.
 - [x] Self-test of a finished build (`Dictation.exe --self-test report.txt`)
 - [x] "Start with Windows" points at the installed program
 - [ ] First successful build and install on your PC
-- [ ] Optional: automatic tests and build on GitHub's Windows machines
-      (`packaging/windows-checks.yml`, written but switched off; uses the
-      account's GitHub Actions minutes)
+- [x] Automatic check on GitHub's Windows machines: unit tests on every push,
+      full build when the packaging changes (uses GitHub Actions minutes)
 - [ ] The speech model is still downloaded on first run (about 1.6 GB); it
       could be put inside the installer instead
 

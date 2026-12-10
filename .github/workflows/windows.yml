@@ -1,4 +1,3 @@
-# Switched off: only runs if copied to .github/workflows/windows.yml.
 # Runs on real Windows what cannot be run where the code is written:
 # the unit tests on every push, and a full app + installer build when the
 # packaging or dependencies change.
