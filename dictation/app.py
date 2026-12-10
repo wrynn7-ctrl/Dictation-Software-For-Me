@@ -65,8 +65,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", type=Path, help="path to config.json")
     parser.add_argument("--console", action="store_true", help="run in this console instead of the tray")
     parser.add_argument("--list-devices", action="store_true", help="list microphones and exit")
+    parser.add_argument("--self-test", type=Path, metavar="FILE",
+                        help="check that every component loads, write a report to FILE and exit")
     args = parser.parse_args(argv)
 
+    if args.self_test:
+        from .selftest import run as self_test
+
+        return self_test(args.self_test)
     if args.list_devices:
         import sounddevice as sd
 

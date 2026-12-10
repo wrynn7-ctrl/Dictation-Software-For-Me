@@ -32,12 +32,13 @@ MODE_LABELS = [
 ]
 
 
-def make_icon(state: str) -> QIcon:
+def make_icon(state: str, size: int = 64) -> QIcon:
     """A microphone on a coloured disc; the colour shows the state."""
-    pix = QPixmap(64, 64)
+    pix = QPixmap(size, size)
     pix.fill(Qt.GlobalColor.transparent)
     p = QPainter(pix)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.scale(size / 64, size / 64)  # drawn on a 64-unit grid
     p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(QColor(COLORS[state]))
     p.drawEllipse(2, 2, 60, 60)

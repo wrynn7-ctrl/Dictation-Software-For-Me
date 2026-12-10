@@ -232,6 +232,33 @@ and after a new paragraph.
 - Say punctuation in the same breath as the words before it; said on its own
   after releasing the hotkey, it is typed after a space.
 
+## Installer
+
+To turn the project into an ordinary installed program:
+
+1. Install [Inno Setup 6](https://jrsoftware.org/isdl.php) (free), once.
+2. Double-click `build.bat` in the project folder. It takes several minutes
+   and ends with `dist\DictationSetup.exe` (over 1 GB, because it carries the
+   NVIDIA GPU libraries).
+3. Exit the running copy from the tray, then run `DictationSetup.exe`.
+
+The program goes into `C:\Program Files\Dictation` with a Start-menu entry
+and an uninstaller. Your settings, shortcuts and macros are kept where they
+already are (`%APPDATA%\Dictation`), so installing, updating or uninstalling
+does not touch them. If "Start with Windows" was ticked before, untick and
+re-tick it once so it points at the installed program.
+
+Installing matters for macro protection: files in Program Files cannot be
+changed without administrator approval, so the tamper check itself cannot be
+quietly removed.
+
+`build.bat` checks the finished build before making the installer. You can
+run the same check on an installed copy:
+
+```bat
+"C:\Program Files\Dictation\Dictation.exe" --self-test "%TEMP%\dictation-check.txt"
+```
+
 ## Known limits
 
 - Windows running as administrator ignore the typing unless this app is also run as administrator.

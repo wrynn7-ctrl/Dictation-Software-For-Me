@@ -69,6 +69,10 @@ Add to it whenever something is decided.
   combinations. Known limit: typed text plus Enter would run as a command if a
   command window happened to be in focus.
 
+- **Installer**: built with PyInstaller and Inno Setup, installed to Program
+  Files so changing the program needs administrator approval. Settings and
+  macros stay in your user folder, so reinstalling or updating keeps them.
+
 ## Done
 
 - [x] Milestone 1: hotkey → record → transcribe on the GPU → type into the active window
@@ -141,12 +145,25 @@ is asked for only when adding or editing macros, never to start or dictate.
 - [x] Checking key stored where changing it needs Windows administrator approval
 - [x] Forgotten passphrase: reset wipes all macros
 - [ ] Install the app itself somewhere that needs administrator approval to
-      modify (part of packaging); until then the check could be removed by
-      changing the program's files
+      modify: the installer (milestone 7) puts it in Program Files. Running
+      from the project folder leaves this gap open.
+
+## Milestone 7: installer (written; not yet built on Windows)
+
+- [x] Build recipe that turns the app into `Dictation.exe` with everything it
+      needs, including the GPU libraries (`build.bat`)
+- [x] Installer script: installs to Program Files, Start-menu entry, uninstaller
+- [x] Self-test of a finished build (`Dictation.exe --self-test report.txt`)
+- [x] "Start with Windows" points at the installed program
+- [ ] First successful build and install on your PC
+- [ ] Optional: automatic tests and build on GitHub's Windows machines
+      (`packaging/windows-checks.yml`, written but switched off; uses the
+      account's GitHub Actions minutes)
+- [ ] The speech model is still downloaded on first run (about 1.6 GB); it
+      could be put inside the installer instead
 
 ## Later / ideas
 
-- [ ] Package as a single `.exe` installer
 - [ ] Transcribe audio files
 - [ ] Try the NVIDIA Parakeet model as an alternative engine
 - [ ] Linux version, after the Windows version is done

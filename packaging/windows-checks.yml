@@ -1,0 +1,66 @@
+# Switched off: only runs if copied to .github/workflows/windows.yml.
+# Runs on real Windows what cannot be run where the code is written:
+# the unit tests on every push, and a full app + installer build when the
+# packaging or dependencies change.
+name: Windows checks
+
+on:
+  push:
+    branches: [main, "claude/**"]
+
+jobs:
+  tests:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install pytest numpy PySide6-Essentials cryptography pynput sounddevice faster-whisper
+      - run: python -m pytest -q
+        env:
+          QT_QPA_PLATFORM: offscreen
+
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Only build when packaging or dependencies changed
+        id: changed
+        shell: bash
+        run: |
+          if git diff --name-only HEAD~1 HEAD | grep -Eq '^(packaging/|requirements\.txt|build\.bat|Dictation\.pyw|dictation/selftest\.py|\.github/workflows/)'; then
+            echo "build=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-python@v5
+        if: steps.changed.outputs.build == 'yes'
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        if: steps.changed.outputs.build == 'yes'
+        run: pip install -r requirements.txt pyinstaller
+      - name: Build the app
+        if: steps.changed.outputs.build == 'yes'
+        run: pyinstaller packaging/dictation.spec --noconfirm
+      - name: Self-test the built app
+        if: steps.changed.outputs.build == 'yes'
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\Dictation\Dictation.exe -ArgumentList '--self-test', "$PWD\dist\self-test.txt" -Wait -PassThru
+          Get-Content dist\self-test.txt
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - name: Build the installer
+        if: steps.changed.outputs.build == 'yes'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc /Q packaging\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "{0:N0} MB installer" -f ((Get-Item dist\DictationSetup.exe).Length / 1MB)
+          "{0:N0} MB app folder" -f ((Get-ChildItem dist\Dictation -Recurse | Measure-Object Length -Sum).Sum / 1MB)

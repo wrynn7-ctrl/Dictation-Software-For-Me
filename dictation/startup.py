@@ -10,7 +10,10 @@ LAUNCHER = Path(__file__).resolve().parent.parent / "Dictation.pyw"
 
 
 def command(executable: str = sys.executable, launcher: Path = LAUNCHER) -> str:
-    """The command Windows runs at sign-in: windowless Python plus the launcher."""
+    """The command Windows runs at sign-in: the installed program, or (when run
+    from source) windowless Python plus the launcher."""
+    if getattr(sys, "frozen", False):
+        return f'"{sys.executable}"'
     exe = Path(executable)
     windowless = exe.with_name("pythonw.exe")
     if exe.name.lower() == "python.exe" and windowless.exists():
