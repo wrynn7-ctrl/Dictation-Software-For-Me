@@ -52,12 +52,22 @@ Add to it whenever something is decided.
 - A forgotten macro passphrase cannot be recovered; reset deletes all macros.
 - Macros belong to each device and do not sync.
 
-**Home server (planned)**
+**Home server**
 - One machine with a GPU does the transcription; each PC or laptop runs only
   the interface app.
 - Sign in once per device with a password; the device then holds its own key.
 - A macro catalog on the server; importing one onto a device shows its steps
   and needs the macro passphrase. Catalog changes never update a device by themselves.
+- Phrases are cut at pauses on the device and sent one at a time; the server
+  only transcribes. Punctuation words, shortcuts, commands and macros are all
+  applied on the device, so the server can never make a device do anything.
+- The server makes its own certificate. A device shows the server's security
+  code at sign-in and remembers it, so no domain name is needed and another
+  machine cannot pose as the server. Behind Caddy with a real domain also works.
+- Shared settings: the newest saved copy wins. A device that edits while the
+  server is unreachable has those edits replaced if another device saved since.
+- Device-only settings (never shared): hotkey, mode, microphone, pause length,
+  model choice, macros.
 - Hardware being considered: MSI Aegis RS2 with RTX 5060 Ti 16 GB, memory to
   be raised to 32 GB. The old GTX 1080 would also work, more slowly.
 
@@ -168,26 +178,32 @@ is asked for only when adding or editing macros, never to start or dictate.
 - [ ] Linux version, after the Windows version is done
       (needs Linux replacements for typing into windows, the global hotkey and start-at-login)
 
-## Long-term goal: home server with per-device apps
+## Milestone 8: home server (built; needs checking on your machines)
 
 One machine with a GPU runs the speech model; each PC or laptop runs only the
 small interface app and connects to it.
 
-- [ ] Server program that transcribes audio sent by the apps
-- [ ] "Use a server" engine option in the app (alongside the local model)
-- [ ] User accounts on the server. Decided: sign in once per device with a
-      password; the device then keeps its own key, which can be revoked
-- [ ] Encrypted connection between app and server
-- [ ] Each user's settings, vocabulary and shortcuts stored on the server so a
-      new device only needs the app installed and a sign-in
-- [ ] Macros live on each device and are tailored to it; they do not sync (decided)
-- [ ] Macro catalog on the server: a master list you can publish macros to
-- [ ] Import chosen macros from the catalog onto a device
+- [x] Server program that transcribes audio sent by the apps (`python -m dictation_server serve`)
+- [x] "Use a server" option in the app, alongside the local model (Settings > Server)
+- [x] User accounts on the server; sign in once per device with a password,
+      after which the device uses its own key
+- [x] Devices can be listed and signed out from the server (`devices`, `revoke`)
+- [x] Encrypted connection; the device remembers the server's identity at sign-in
+- [x] Shortcuts, vocabulary, pronunciations, punctuation and command words
+      stored on the server and shared between your devices
+- [x] Macros live on each device and do not sync (decided)
+- [x] Macro catalog on the server: share a macro to it, import from it
   - shows what the macro does before importing
   - needs the macro passphrase, like any other macro change
   - later changes in the catalog never alter a device's copy automatically
-- [ ] Server keeps no audio and logs nothing that was said
-- [ ] Test the GTX 1080 as the server GPU (use `int8` or `float32` precision, not `float16`)
+- [x] Server keeps no audio and logs nothing that was said
+- [ ] First real run: server on one PC, app on another
+- [ ] Test the GTX 1080 as the server GPU (use `--compute-type float32` or `int8`, not `float16`)
+- [ ] Run the server automatically when its machine starts
+- [ ] Setup steps for a Linux server, once the server machine and its system are chosen
+- [ ] "Sign out" in the app should also sign the device out on the server
+      (for now use `revoke` on the server)
+- [ ] If the server cannot be reached, offer to fall back to this computer's own model
 
 ## Your additions
 

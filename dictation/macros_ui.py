@@ -179,13 +179,88 @@ class MacroEditor(QDialog):
         super().accept()
 
 
+class CatalogDialog(QDialog):
+    """Macros kept on the dictation server, to copy onto this device."""
+
+    def __init__(self, items: list[dict], client, parent=None):
+        super().__init__(parent)
+        self.items, self.client, self.imported = list(items), client, []
+        self.setWindowTitle("Server macro catalog")
+        self.setMinimumSize(640, 320)
+        note = QLabel(
+            "Importing copies a macro into this device's list. Read what it does first: it only takes "
+            "effect once you press Save in the macros window and give your passphrase.")
+        note.setWordWrap(True)
+        self.table = QTableWidget(0, 3)
+        self.table.setHorizontalHeaderLabels(["When I say", "What happens", "Shared from"])
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        self.table.setColumnWidth(0, 180)
+        self.table.verticalHeader().hide()
+        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        row = QHBoxLayout()
+        for label, action in (("Import to this device", self.import_selected), ("Delete from server", self.delete_selected)):
+            button = QPushButton(label)
+            button.clicked.connect(action)
+            row.addWidget(button)
+        row.addStretch()
+        close = QPushButton("Close")
+        close.clicked.connect(self.accept)
+        row.addWidget(close)
+        layout = QVBoxLayout(self)
+        layout.addWidget(note)
+        layout.addWidget(self.table)
+        layout.addLayout(row)
+        self.refresh()
+
+    def refresh(self) -> None:
+        self.table.setRowCount(0)
+        for item in self.items:
+            row = self.table.rowCount()
+            self.table.insertRow(row)
+            try:
+                what = macros_mod.describe(item["steps"])
+            except Exception:
+                what = "(not a usable macro)"
+            for column, text in enumerate((str(item.get("phrase", "")), what, str(item.get("from_device", "")))):
+                self.table.setItem(row, column, QTableWidgetItem(text))
+
+    def import_selected(self) -> None:
+        row = self.table.currentRow()
+        if row < 0:
+            return
+        macro = {"phrase": self.items[row].get("phrase"), "steps": self.items[row].get("steps")}
+        try:
+            macros_mod.validate([macro])  # the server's copy is not trusted until it passes the same checks
+        except (ValueError, TypeError, KeyError, AttributeError) as exc:
+            QMessageBox.warning(self, TITLE, f"This macro cannot be imported: {exc}")
+            return
+        self.imported = [m for m in self.imported if m["phrase"] != macro["phrase"]] + [macro]
+        self.table.item(row, 2).setText("imported")
+
+    def delete_selected(self) -> None:
+        from .remote import ServerError
+
+        row = self.table.currentRow()
+        if row < 0:
+            return
+        try:
+            self.client.delete_macro(self.items[row]["id"])
+        except ServerError as exc:
+            QMessageBox.warning(self, TITLE, str(exc))
+            return
+        del self.items[row]
+        self.refresh()
+
+
 class MacrosDialog(QDialog):
     """The list of macros. Nothing is changed on disk until Save and the passphrase."""
 
     def __init__(self, store: MacroStore, macros: list[dict], reserved: dict[str, str] | None = None,
-                 ask=ask_passphrase, parent=None):
+                 ask=ask_passphrase, parent=None, client_factory=None):
         super().__init__(parent)
         self.store, self.ask = store, ask
+        self.client_factory = client_factory  # connects to the dictation server; None when not in use
         self.macros = [dict(m) for m in macros]
         self.reserved = reserved or {}  # phrase -> what already uses it
         self.setWindowTitle(TITLE)
@@ -214,6 +289,11 @@ class MacrosDialog(QDialog):
             button = QPushButton(label)
             button.clicked.connect(action)
             row.addWidget(button)
+        if client_factory:
+            for label, action in (("Share to server", self.share), ("Server catalog…", self.open_catalog)):
+                button = QPushButton(label)
+                button.clicked.connect(action)
+                row.addWidget(button)
         row.addStretch()
         reset = QPushButton("Reset / forgot passphrase…")
         reset.clicked.connect(self.reset)
@@ -263,6 +343,39 @@ class MacrosDialog(QDialog):
         if row >= 0:
             del self.macros[row]
             self.refresh()
+
+    # -- the catalog on the dictation server ------------------------------------------
+    def share(self) -> None:
+        """Copy the selected macro to the server's catalog, for importing on other devices."""
+        from .remote import ServerError
+
+        row = self.table.currentRow()
+        if row < 0:
+            QMessageBox.information(self, TITLE, "Select a macro to share first.")
+            return
+        macro = self.macros[row]
+        try:
+            macros_mod.validate([macro])
+            self.client_factory().share_macro(macro["phrase"], macro["steps"])
+        except (ValueError, ServerError) as exc:
+            QMessageBox.warning(self, TITLE, str(exc))
+            return
+        QMessageBox.information(self, TITLE, f"\"{macro['phrase']}\" is now in the server catalog.")
+
+    def open_catalog(self) -> None:
+        from .remote import ServerError
+
+        try:
+            client = self.client_factory()
+            items = client.catalog()
+        except ServerError as exc:
+            QMessageBox.warning(self, TITLE, str(exc))
+            return
+        dialog = CatalogDialog(items, client, self)
+        dialog.exec()
+        for macro in dialog.imported:
+            self.macros = [m for m in self.macros if m["phrase"] != macro["phrase"]] + [macro]
+        self.refresh()
 
     def reset(self) -> None:
         answer = QMessageBox.question(

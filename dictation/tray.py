@@ -86,6 +86,8 @@ class Tray(QObject):
     notice = Signal(str)
     request = Signal(str, str)  # a voice command that needs a pop-up box
     heard = Signal(str, str)  # (what the model heard, what was done with it)
+    pulled = Signal(int, object)  # the server's shared settings, newer than ours
+    pushed = Signal(int)  # our shared settings are now on the server, at this version
 
     def __init__(self, cfg: Config, config_path: Path, log_path: Path | None, controller_factory=ctl.Controller,
                  macro_store=None):
@@ -144,6 +146,8 @@ class Tray(QObject):
         self.notice.connect(self.show_notice)
         self.request.connect(self.handle_request)
         self.heard.connect(self.remember_heard)
+        self.pulled.connect(self._use_server_settings)
+        self.pushed.connect(self._remember_version)
         self.recent = deque(maxlen=50)  # kept in memory only, never written to disk
         self.heard_dialog = None
         self.popup = None
@@ -156,6 +160,7 @@ class Tray(QObject):
         self.show_state(ctl.LOADING)
         self.tray.show()
         self.controller.start()
+        self.sync(self.cfg)
         if self.macro_store.status == "tampered":
             QTimer.singleShot(1500, lambda: self.show_notice(
                 "The macro file was changed outside this app, so macros are switched off. "
@@ -191,7 +196,7 @@ class Tray(QObject):
         except ValueError as exc:
             self.show_notice(f"The settings file has a mistake and was not loaded: {exc}")
             current = self.cfg
-        dialog = self.settings_dialog = SettingsDialog(current)
+        dialog = self.settings_dialog = SettingsDialog(current, key_folder=self.config_path.parent)
         dialog.setWindowIcon(self.icons[ctl.READY])
         dialog.accepted.connect(lambda: self.apply_settings(dialog.saved_config))
         dialog.finished.connect(self._settings_closed)
@@ -204,10 +209,69 @@ class Tray(QObject):
         self.settings_dialog = None
 
     def apply_settings(self, cfg: Config) -> None:
+        old = self.cfg
         config_mod.save(cfg, self.config_path)
         self.cfg = cfg
         self.mode_actions[cfg.mode].setChecked(True)
         self.controller.apply_config(cfg)
+        if cfg.server_enabled:
+            from . import remote
+
+            if (cfg.server_device_id, cfg.server_enabled) != (old.server_device_id, old.server_enabled):
+                self.sync(cfg)  # just signed in or switched on: see what the server has first
+            elif remote.synced(cfg) != remote.synced(old):
+                self.sync(cfg, push=True)
+
+    # -- shared settings on the dictation server ---------------------------------------
+    def _in_background(self, work) -> None:
+        import threading
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def sync(self, cfg: Config, push: bool = False) -> None:
+        """Fetch the shared settings if the server's are newer; send ours if asked
+        or if the server has none yet. Runs off the main thread; failures are logged."""
+        if not cfg.server_enabled:
+            return
+        from . import remote
+
+        def work() -> None:
+            try:
+                client = remote.Client.from_config(cfg, timeout=15)
+                try:
+                    version, settings = (0, {}) if push else client.get_settings()
+                    if version > cfg.settings_version:
+                        self.pulled.emit(version, settings)
+                    elif push or version == 0:
+                        self.pushed.emit(client.put_settings(remote.synced(cfg)))
+                finally:
+                    client.close()
+            except remote.ServerError as exc:
+                print(f"Shared settings were not synchronised: {exc}")
+
+        self._in_background(work)
+
+    def _use_server_settings(self, version: int, settings: dict) -> None:
+        from . import remote
+
+        try:
+            cfg = remote.with_synced(config_mod.load(self.config_path), settings, version)
+        except (ValueError, TypeError) as exc:
+            print(f"The server's shared settings could not be used: {exc}")
+            return
+        config_mod.save(cfg, self.config_path)
+        self.cfg = cfg
+        self.controller.apply_config(cfg)
+        print(f"Shared settings updated from the server (version {version}).")
+
+    def _remember_version(self, version: int) -> None:
+        self.cfg.settings_version = version
+        try:
+            saved = config_mod.load(self.config_path)
+        except ValueError:
+            return
+        saved.settings_version = version
+        config_mod.save(saved, self.config_path)
 
     # -- "What it heard": for working out why a phrase or command was not recognised --
     def remember_heard(self, transcript: str, outcome: str) -> None:
@@ -238,7 +302,14 @@ class Tray(QObject):
 
         reserved = {alt: "a voice command" for p in self.cfg.voice_commands.values() for alt in alternatives(p)}
         reserved.update({alt: "a shortcut" for p in self.cfg.shortcuts for alt in alternatives(p)})
-        dialog = self.macros_dialog = MacrosDialog(self.macro_store, self.macros, reserved)
+        client_factory = None
+        if self.cfg.server_enabled:
+            from . import remote
+
+            cfg = self.cfg
+            client_factory = lambda: remote.Client.from_config(cfg, timeout=15)  # noqa: E731
+        dialog = self.macros_dialog = MacrosDialog(self.macro_store, self.macros, reserved,
+                                                   client_factory=client_factory)
         dialog.setWindowIcon(self.icons[ctl.READY])
         dialog.accepted.connect(lambda: self.use_macros(dialog.macros))
         dialog.finished.connect(self._macros_closed)

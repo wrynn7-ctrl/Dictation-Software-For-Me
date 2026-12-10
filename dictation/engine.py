@@ -79,17 +79,22 @@ class FasterWhisperEngine:
             self.device = "cpu"
             self.model = WhisperModel(cfg.model, device="cpu", compute_type="int8")
 
-    def _run(self, audio: np.ndarray, vad: bool) -> str:
+    def _run(self, audio: np.ndarray, vad: bool, language=None, punctuation=None, vocabulary=None) -> str:
+        cfg = self.cfg
+        language = cfg.language if language is None else language
+        punctuation = cfg.punctuation if punctuation is None else punctuation
+        vocabulary = cfg.vocabulary if vocabulary is None else vocabulary
         segments, _ = self.model.transcribe(
             audio,
-            language=self.cfg.language or None,
-            beam_size=self.cfg.beam_size,
+            language=language or None,
+            beam_size=cfg.beam_size,
             vad_filter=vad,  # drops silence, which otherwise causes invented text
             condition_on_previous_text=False,
-            initial_prompt=SPOKEN_PROMPT if self.cfg.punctuation == "spoken" else None,
-            hotwords=", ".join(self.cfg.vocabulary) or None,  # nudges the model toward these words
+            initial_prompt=SPOKEN_PROMPT if punctuation == "spoken" else None,
+            hotwords=", ".join(vocabulary) or None,  # nudges the model toward these words
         )
         return "".join(segment.text for segment in segments)
 
-    def transcribe(self, audio: np.ndarray) -> str:
-        return self._run(audio, vad=True)
+    def transcribe(self, audio: np.ndarray, language=None, punctuation=None, vocabulary=None) -> str:
+        """The three options default to the settings; the server passes each device's own."""
+        return self._run(audio, True, language, punctuation, vocabulary)

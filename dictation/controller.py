@@ -27,6 +27,10 @@ LOADING, OFF, READY, RECORDING, TRANSCRIBING, SLEEPING, ERROR = (
 
 
 def _default_engine(cfg: Config):
+    if cfg.server_enabled:
+        from .remote import RemoteEngine
+
+        return RemoteEngine(cfg)
     from .engine import FasterWhisperEngine
 
     return FasterWhisperEngine(cfg)
@@ -160,7 +164,8 @@ class Controller:
         try:
             self._engine = self._engine_factory(self.cfg)
         except Exception as exc:
-            self._on_notice(f"Could not load the speech model: {exc}")
+            what = "Could not use the dictation server" if self.cfg.server_enabled else "Could not load the speech model"
+            self._on_notice(f"{what}: {exc}")
             self._set(ERROR)
             return False
         device = getattr(self._engine, "device", self.cfg.device)
@@ -177,7 +182,8 @@ class Controller:
 
     def _apply_config(self, cfg: Config) -> None:
         old, was_off = self.cfg, self.state == OFF
-        restart = ("hotkey", "mode", "input_device", "keep_mic_open", "model", "device", "compute_type")
+        engine = ("model", "device", "compute_type", "server_enabled", "server_url", "server_device_id")
+        restart = ("hotkey", "mode", "input_device", "keep_mic_open") + engine
         if self._engine is not None and all(getattr(old, f) == getattr(cfg, f) for f in restart):
             # Only wording changed (vocabulary, shortcuts, commands…): carry on listening.
             self.cfg = cfg
@@ -191,7 +197,7 @@ class Controller:
         self.cfg = cfg
         self._formatter = self._make_formatter(cfg)
         self._recorder = self._recorder_factory(cfg)
-        model_changed = (old.model, old.device, old.compute_type) != (cfg.model, cfg.device, cfg.compute_type)
+        model_changed = any(getattr(old, f) != getattr(cfg, f) for f in engine)
         if self._engine is None or model_changed:
             if not self._load_engine():
                 return

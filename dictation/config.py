@@ -46,6 +46,14 @@ class Config:
     input_device: str | int | None = None  # None = Windows default microphone
     keep_mic_open: bool = True  # avoids clipping the first word
     beep: bool = True
+    # Dictation server: when on, speech is sent to it instead of this computer's GPU.
+    server_enabled: bool = False
+    server_url: str = ""
+    server_fingerprint: str = ""  # the server's certificate, remembered at sign-in
+    server_user: str = ""
+    server_device_id: str = ""
+    server_key_file: str = ""  # this device's private key; set at sign-in
+    settings_version: int = 0  # the server's copy of the shared settings last seen
 
     def validate(self) -> None:
         if self.mode not in MODES:

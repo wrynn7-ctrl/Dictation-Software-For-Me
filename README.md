@@ -4,8 +4,9 @@ Local, private speech-to-text for Windows: hold a hotkey, speak, and the text is
 typed into whichever window is active. Transcription runs on your own GPU with
 [faster-whisper](https://github.com/SYSTRAN/faster-whisper); no audio leaves the PC.
 
-**Status: milestone 6** (voice macros with tamper protection). The home
-server comes later; see [TODO.md](TODO.md).
+**Status: milestone 8.** The app can also send speech to a
+[dictation server](#dictation-server) on another machine in your home instead
+of using this PC's GPU. See [TODO.md](TODO.md) for what is planned.
 
 ## Setup (Windows, NVIDIA GPU)
 
@@ -259,6 +260,66 @@ run the same check on an installed copy:
 "C:\Program Files\Dictation\Dictation.exe" --self-test "%TEMP%\dictation-check.txt"
 ```
 
+## Dictation server
+
+One PC with a good GPU can do the transcription for all your devices. The
+others run the same app with "use a server" switched on, and need no GPU.
+
+### On the server machine
+
+Set it up like the app (the Setup section above: Python, `.venv`,
+`pip install -r requirements.txt`). Then, in the project folder with the
+`.venv` active:
+
+```bat
+python -m dictation_server add-user yourname
+```
+```bat
+python -m dictation_server serve
+```
+
+The first command asks for a password (8 characters or more). The second
+loads the model and prints a **security code**; leave it running. For an
+older card such as a GTX 1080 add `--compute-type float32`.
+
+Windows will ask whether to allow Python through the firewall the first time:
+allow it on private networks. The server listens on port 8765.
+
+### On each device
+
+Tray icon > Settings > Server > **Sign in this device…** Enter the server's
+address (for example `192.168.1.50`), your user name and password. The app
+shows the server's security code: check it matches what the server printed,
+then Save.
+
+From then on:
+
+- Speech is sent to the server over an encrypted connection and the text
+  comes back. The server keeps no audio and does not log what was said.
+- Shortcuts, vocabulary, pronunciations, punctuation settings and
+  voice-command words are shared between your signed-in devices. The first
+  device to sign in supplies them; a device signing in later **takes the
+  server's copy in place of its own**.
+- The hotkey, microphone, mode and macros stay separate on each device.
+- In the Macros window, **Share to server** copies a macro to a catalog and
+  **Server catalog…** imports one. An imported macro still needs Save and
+  your macro passphrase on that device.
+
+### Managing devices
+
+```bat
+python -m dictation_server devices
+```
+```bat
+python -m dictation_server revoke DEVICE_ID
+```
+
+`revoke` signs a lost or retired device out for good. Running `add-user`
+again with the same name changes that account's password.
+
+The server is meant for your home network. To reach it from elsewhere, use a
+VPN into your home network rather than opening the port to the internet.
+
 ## Known limits
 
 - Windows running as administrator ignore the typing unless this app is also run as administrator.
@@ -275,5 +336,5 @@ python -m pytest
 
 The tests cover the hotkey logic, text clean-up, keystroke generation, audio
 buffering, pause detection, settings, the dictation controller, the tray
-menu and the settings window, using
+menu, the settings window, and the server with its sign-in, signing and sync, using
 stand-ins for the microphone, model and keyboard; they run on any OS.

@@ -126,10 +126,87 @@ class PairTable(QWidget):
         return result
 
 
+SERVER_FIELDS = ("server_url", "server_fingerprint", "server_user", "server_device_id", "server_key_file")
+
+
+class SignInDialog(QDialog):
+    """Signs this device in to the dictation server. On success `result_fields`
+    holds the settings that identify the server and this device."""
+
+    def __init__(self, url: str, user: str, key_folder, parent=None, confirm=None):
+        import socket
+
+        super().__init__(parent)
+        self.setWindowTitle("Sign in to the dictation server")
+        self.key_folder, self.result_fields = key_folder, None
+        self._confirm = confirm or self._ask
+        self.address = QLineEdit(url)
+        self.address.setPlaceholderText("for example 192.168.1.50")
+        self.user = QLineEdit(user)
+        self.password = QLineEdit()
+        self.password.setEchoMode(QLineEdit.EchoMode.Password)
+        self.device_name = QLineEdit(socket.gethostname())
+        form = QFormLayout()
+        form.addRow("Server address", self.address)
+        form.addRow("User name", self.user)
+        form.addRow("Password", self.password)
+        form.addRow("Name for this device", self.device_name)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Sign in")
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout = QVBoxLayout(self)
+        layout.addLayout(form)
+        layout.addWidget(buttons)
+        self.setMinimumWidth(420)
+
+    def _ask(self, code: str) -> bool:
+        answer = QMessageBox.question(
+            self, "Check the server",
+            f"The server's security code is:\n\n        {code}\n\n"
+            "The server shows its code when it starts. Do the two match?\n\n"
+            "If they differ, something else is answering at that address: choose No.")
+        return answer == QMessageBox.StandardButton.Yes
+
+    def accept(self) -> None:
+        import secrets
+        from pathlib import Path
+
+        from PySide6.QtWidgets import QApplication
+
+        from . import remote
+
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            url = remote.normalize_url(self.address.text())
+            if not self.user.text().strip() or not self.password.text():
+                raise remote.ServerError("Type your user name and password.")
+            fingerprint = remote.server_identity(url)
+            QApplication.restoreOverrideCursor()
+            if fingerprint and not self._confirm(remote.security_code(fingerprint)):
+                return  # nothing was sent
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+            # A fresh file each time, so cancelling Settings afterwards leaves the old sign-in working.
+            key_file = Path(self.key_folder) / f"device-{secrets.token_hex(4)}.key"
+            device_id, user = remote.enroll(url, fingerprint, self.user.text().strip(), self.password.text(),
+                                            self.device_name.text().strip() or "device", key_file)
+        except remote.ServerError as exc:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, "Sign in", str(exc))
+            return
+        finally:
+            self.password.clear()
+        QApplication.restoreOverrideCursor()
+        self.result_fields = {"server_url": url, "server_fingerprint": fingerprint, "server_user": user,
+                              "server_device_id": device_id, "server_key_file": str(key_file)}
+        super().accept()
+
+
 class SettingsDialog(QDialog):
-    def __init__(self, cfg: Config, microphones=list_microphones, parent=None):
+    def __init__(self, cfg: Config, microphones=list_microphones, parent=None, key_folder=None):
         super().__init__(parent)
         self.cfg = cfg
+        self.key_folder = key_folder  # where this device's server key is kept
         self.setWindowTitle("Dictation settings")
         self.setMinimumWidth(620)
 
@@ -139,6 +216,7 @@ class SettingsDialog(QDialog):
         tabs.addTab(self._voice_tab(), "Voice commands")
         tabs.addTab(self._shortcuts_tab(), "Shortcuts")
         tabs.addTab(self._vocabulary_tab(), "Vocabulary")
+        tabs.addTab(self._server_tab(), "Server")
         tabs.addTab(self._advanced_tab(), "Advanced")
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
@@ -327,6 +405,64 @@ class SettingsDialog(QDialog):
         layout.addStretch()
         return page
 
+    def _server_tab(self) -> QWidget:
+        cfg = self.cfg
+        self._server = {name: getattr(cfg, name) for name in SERVER_FIELDS}
+        self.server_on = QCheckBox("Send speech to my dictation server instead of using this computer's GPU")
+        self.server_on.setChecked(cfg.server_enabled)
+        self.server_status = QLabel()
+        self.server_status.setWordWrap(True)
+        self.sign_in_button = QPushButton("Sign in this device…")
+        self.sign_in_button.clicked.connect(self._sign_in)
+        self.sign_out_button = QPushButton("Sign out")
+        self.sign_out_button.clicked.connect(self._sign_out)
+        row = QHBoxLayout()
+        row.addWidget(self.sign_in_button)
+        row.addWidget(self.sign_out_button)
+        row.addStretch()
+        note = QLabel(
+            "Signing in asks for your server user name and password once. After that this device uses "
+            "its own key, and the password is not kept.\n\n"
+            "While signed in, your shortcuts, vocabulary, pronunciations, punctuation and voice-command "
+            "words are shared with your other devices. The hotkey, microphone and macros stay separate "
+            "on each device.")
+        note.setWordWrap(True)
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.addWidget(self.server_on)
+        layout.addWidget(self.server_status)
+        layout.addLayout(row)
+        layout.addSpacing(12)
+        layout.addWidget(note)
+        layout.addStretch()
+        self._show_server()
+        return page
+
+    def _show_server(self) -> None:
+        s = self._server
+        signed_in = bool(s["server_device_id"])
+        self.server_status.setText(
+            f"Signed in to {s['server_url']} as {s['server_user']}." if signed_in else "This device is not signed in.")
+        self.sign_out_button.setEnabled(signed_in)
+
+    def _sign_in(self) -> None:
+        from pathlib import Path
+
+        from .config import default_path
+
+        folder = Path(self.key_folder) if self.key_folder else default_path().parent
+        dialog = SignInDialog(self._server["server_url"], self._server["server_user"], folder, self)
+        if dialog.exec():
+            self._server = dialog.result_fields
+            self.server_on.setChecked(True)
+            self._show_server()
+
+    def _sign_out(self) -> None:
+        self._server = dict.fromkeys(SERVER_FIELDS, "")
+        self.server_on.setChecked(False)
+        self._show_server()
+
     # -- result -------------------------------------------------------------------
     def new_config(self) -> Config:
         """Build settings from the window; raises ValueError with a message for the user."""
@@ -385,6 +521,11 @@ class SettingsDialog(QDialog):
             model=value(self.model), device=self.device.currentData(),
             compute_type=value(self.compute_type), language=self.language.text().strip(),
         )
+        if self.server_on.isChecked() and not self._server["server_device_id"]:
+            raise ValueError("Sign this device in on the Server tab first, or untick the box there.")
+        if self._server["server_device_id"] != self.cfg.server_device_id:
+            cfg.settings_version = 0  # a different sign-in: fetch that account's shared settings afresh
+        cfg = replace(cfg, server_enabled=self.server_on.isChecked(), **self._server)
         if not cfg.model or not cfg.compute_type:
             raise ValueError("The model and precision cannot be empty.")
         cfg.validate()
