@@ -9,7 +9,7 @@ into the report.
 Already confirmed by you: the Windows installer installs and the app runs;
 sleep, wake and stop listening; shortcut expansion; "correct that"; the
 command word and the literal word; macros; the 0.5 second pause; and "both"
-punctuation; and all of parts 2 and 3. Those boxes are ticked below.
+punctuation; and all of parts 2, 3 and 4. Those boxes are ticked below.
 
 Rough time: part 1 takes ten minutes, parts 2 and 3 about half an hour
 together, parts 4 and 5 an evening each.
@@ -79,9 +79,9 @@ Open Notepad and keep the cursor in it.
       administrator approval once.
 - [x] **Run it by voice.** Say its phrase on its own. Dictating and running
       macros should never ask for the passphrase.
-- [ ] **Open a web page.** A macro with one Open step holding a web address
+- [x] **Open a web page.** A macro with one Open step holding a web address
       opens it in your browser.
-- [ ] **Tamper check.** Exit the app, open `%APPDATA%\Dictation\macros.json`
+- [x] **Tamper check.** Exit the app, open `%APPDATA%\Dictation\macros.json`
       in Notepad, change one letter, save, and start the app. It should warn
       you and refuse to run any macro. Put the letter back and restart: the
       macros work again.

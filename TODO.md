@@ -164,14 +164,14 @@ Add to it whenever something is decided.
 - [x] Add/edit/remove vocabulary, pronunciations and shortcut phrases (built; needs checking on Windows)
 - [x] Add/edit/remove macros (see milestone 6)
 
-## Milestone 6: voice macros (built; needs checking on Windows)
+## Milestone 6: voice macros (confirmed on Windows)
 
 - [x] Say a command to run a regularly repeated task automatically
 - [x] Macro steps: type text, press keys, open a program/file/web address, wait
 - [x] Macro editor (tray menu → Macros…)
 - [x] Macros obey the command word when it is switched on
 - [x] Confirmed on the real PC: creating and running macros, opening programs
-- [ ] Still to try on the real PC: the tamper check (TEST-DRIVE.md, part 4)
+- [x] Confirmed on the real PC: opening a web page from a macro, and the tamper check
 - [x] `|` between alternative phrasings, everywhere a heard phrase is entered
 - [x] "What it heard" window for seeing why a phrase did not trigger
 - [x] "Test in 3 seconds" button in the macro editor
