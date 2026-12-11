@@ -529,3 +529,112 @@ def test_checks_report_what_is_missing(monkeypatch):
     assert results["Keys: GNOME permission"][0] == diagnose.FAIL  # chosen and not available: a problem
     assert results["Hotkey: GNOME shortcut"][0] == diagnose.FAIL
     assert "FAIL  Keys: GNOME permission" in diagnose.as_text(diagnose.run(chosen))
+
+
+# -- X11: a real (invisible) X display, real xdotool ---------------------------------------
+@pytest.fixture
+def x11(monkeypatch):
+    import shutil
+    import subprocess
+    import time
+
+    pytest.importorskip("Xlib")
+    if sys.platform != "linux" or not (shutil.which("Xvfb") and shutil.which("xdotool")):
+        pytest.skip("needs Xvfb and xdotool")
+    from Xlib import display
+    from Xlib.error import DisplayError
+
+    name = ":93"
+    server = subprocess.Popen(["Xvfb", name, "-screen", "0", "640x480x24"], stderr=subprocess.DEVNULL)
+    monkeypatch.setenv("DISPLAY", name)
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    for _ in range(100):
+        try:
+            display.Display(name).close()
+            break
+        except (DisplayError, OSError):
+            time.sleep(0.05)
+    yield name
+    server.terminate()
+    server.wait(5)
+
+
+def _until(actions, expected):
+    import time
+
+    deadline = time.monotonic() + 3
+    while actions != expected and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert actions == expected
+
+
+def test_x11_hotkey(x11):
+    import subprocess
+    import time
+
+    xdo = lambda *args: subprocess.run(["xdotool", *args], check=True)  # noqa: E731
+    actions = []
+    listener = li.X11Listener("ctrl+shift+space", "hold", actions.append)
+    listener.start()
+    xdo("keydown", "ctrl+shift+space")
+    _until(actions, ["start"])
+    xdo("keyup", "ctrl+shift+space")
+    _until(actions, ["start", "stop"])
+    xdo("key", "space")  # without the modifiers it is just a space
+    xdo("key", "ctrl+shift+a")
+    time.sleep(0.2)
+    assert actions == ["start", "stop"]
+    with pytest.raises(OSError, match="already uses"):  # the key is taken, as it would be by another program
+        li.X11Listener("ctrl+shift+space", "hold", actions.append)
+    listener.stop()
+    time.sleep(0.4)
+
+    actions = []
+    listener = li.X11Listener("f9", "toggle", actions.append)
+    listener.start()
+    xdo("key", "F9")
+    xdo("key", "F9")
+    _until(actions, ["start", "stop"])
+    listener.stop()
+
+
+def test_x11_typing_and_clipboard(x11, linux_settings, monkeypatch):
+    import time
+
+    from Xlib import X, display
+
+    d = display.Display()
+    window = d.screen().root.create_window(0, 0, 200, 100, 0, d.screen().root_depth, event_mask=X.KeyPressMask)
+    window.map()
+    d.sync()
+    window.set_input_focus(X.RevertToParent, X.CurrentTime)
+    d.sync()
+    monkeypatch.setattr(li.settings, "keys", "xdotool")
+    li.type_text("Hi, café!\n")
+    li.press_keys("ctrl+s")
+    time.sleep(0.4)
+    presses = []
+    while d.pending_events():
+        event = d.next_event()
+        if event.type == X.KeyPress:
+            presses.append((event.detail, bool(event.state & X.ControlMask)))
+    d.close()
+    keys = [p for p in presses if p[0] not in (50, 62, 37, 105)]  # leave out Shift and Ctrl themselves
+    assert len(keys) == len("Hi, café!\n") + 1 and keys[-1][1] and not any(ctrl for _, ctrl in keys[:-1])
+
+    li._run_clipboard("copy", "kept é")
+    assert li._run_clipboard("read") == "kept é"
+
+
+def test_x11_is_chosen_on_first_start(tmp_path, monkeypatch):
+    from dictation import config
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setenv("XDG_SESSION_TYPE", "x11")
+    cfg = config.load(tmp_path / "x11" / "config.json")
+    assert (cfg.linux_keys, cfg.linux_hotkey) == ("xdotool", "x11")
+    monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
+    cfg = config.load(tmp_path / "wayland" / "config.json")
+    assert (cfg.linux_keys, cfg.linux_hotkey) == ("uinput", "devices")
+    monkeypatch.setenv("XDG_SESSION_TYPE", "x11")
+    assert config.load(tmp_path / "wayland" / "config.json").linux_keys == "uinput"  # an existing choice is kept

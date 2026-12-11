@@ -336,8 +336,10 @@ VPN into your home network rather than opening the port to the internet.
 
 ## Linux
 
-Built for Ubuntu with the standard GNOME desktop (Wayland or X11), using a
-dictation server for the speech. The Linux machine needs no GPU.
+Built for Ubuntu with the standard GNOME desktop on Wayland, using a
+dictation server for the speech. The Linux machine needs no GPU. It also runs
+on other systems (Debian, Mint, Fedora, Arch, openSUSE) and on
+[X11 desktops](#x11-desktops), where typing and the hotkey are simpler.
 
 ```bash
 git clone https://github.com/wrynn7-ctrl/Dictation-Software-For-Me.git
@@ -357,6 +359,17 @@ Dictation to the applications menu. Then:
    ```
 3. Start **Dictation** from the applications menu. The icon appears in the top bar.
 
+### X11 desktops
+
+On an X11 session (Linux Mint Cinnamon, Xfce, MATE, or "GNOME/Plasma on
+Xorg" where offered) the app uses X11's own routes from its first start:
+**xdotool** to type and an **X11 shortcut** for the hotkey. Compared with the
+Wayland defaults this types any character on any keyboard layout, hides the
+hotkey from other programs, supports hold-to-talk, and needs neither the
+`input` group nor logging out after setup. Nothing has to be chosen by hand;
+both can be changed in Settings > Troubleshooting. On GNOME you can pick the
+X11 session from the gear icon on the login screen, on versions that still have it.
+
 ### If typing or the hotkey does not work
 
 Open **Settings > Troubleshooting** from the tray icon.
@@ -374,7 +387,7 @@ The choices:
 | Press keys using | **Virtual keyboard** (default; US layout; needs the `input` group). **GNOME remote-control permission** (any layout; GNOME asks you to allow it once; no `input` group needed). **xdotool** (X11 sessions only). |
 | Enter text by | **Typing each key** (default). **Typing, but pasting unusual characters** (accents, curly quotes, dashes go through the clipboard). **Pasting everything** (fastest, any character). |
 | Paste with | **Ctrl+V** (most programs), **Ctrl+Shift+V** (terminals), **Shift+Insert** (works in both). |
-| Get the hotkey from | **Keyboard devices** (default; needs the `input` group). **GNOME shortcut permission** (recent GNOME only; hides the hotkey from other programs). **A command** (you bind a key yourself, below). |
+| Get the hotkey from | **Keyboard devices** (default on Wayland; needs the `input` group). **X11 shortcut** (default on X11; hides the hotkey from other programs). **GNOME shortcut permission** (recent GNOME only; hides the hotkey from other programs). **A command** (you bind a key yourself, below). |
 
 Pasting briefly replaces your clipboard and then puts back what was there,
 if it was text.

@@ -487,6 +487,7 @@ class SettingsDialog(QDialog):
             ("Shift+Insert (programs and terminals)", "shift+insert")], cfg.linux_paste_keys)
         self.linux_hotkey = _combo([
             ("Keyboard devices (works everywhere)", "devices"),
+            ("X11 shortcut (X11 sessions only)", "x11"),
             ("GNOME shortcut permission (recent GNOME)", "portal"),
             ("A command: bind \"dictation --toggle\" to a key yourself", "command")], cfg.linux_hotkey)
         self.linux_box = QGroupBox("How Dictation presses keys on Linux")

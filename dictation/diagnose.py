@@ -95,6 +95,21 @@ def _linux(cfg) -> list[Result]:
     else:
         results.append((FAIL if needed else INFO, "Keys: xdotool", "Not installed (sudo apt install xdotool)"))
 
+    needed = cfg.linux_hotkey == "x11"
+    if session == "x11":
+        try:
+            import Xlib  # noqa: F401
+
+            results.append((OK, "Hotkey: X11 shortcut", "Available (this is an X11 session)"))
+        except ImportError:
+            results.append((FAIL if needed else INFO, "Hotkey: X11 shortcut",
+                            "Needs the python-xlib package. Run linux/setup.sh again."))
+    else:
+        results.append((FAIL if needed else INFO, "Hotkey: X11 shortcut", "Only works in an X11 session"))
+    if session == "x11" and (cfg.linux_keys, cfg.linux_hotkey) == ("uinput", "devices"):
+        results.append((INFO, "Suggestion", "This is an X11 session: \"xdotool\" for keys and \"X11 shortcut\" for "
+                        "the hotkey type any character, hide the hotkey from other programs and need no 'input' group."))
+
     tool = "wl-copy" if os.environ.get("WAYLAND_DISPLAY") else "xclip"
     package = "wl-clipboard" if tool == "wl-copy" else "xclip"
     needed = cfg.linux_text != "keys"

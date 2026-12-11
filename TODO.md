@@ -198,6 +198,10 @@ For Ubuntu with GNOME on Wayland, using the dictation server for speech.
 - [x] Other ways to get the hotkey: GNOME's shortcut permission, or a command
       (`--toggle`) bound to a key in GNOME's own settings
 - [x] Troubleshooting tab: "Check this computer" and "Test typing" (both systems)
+- [x] X11 desktops and non-Ubuntu systems: X11 shortcut for the hotkey and
+      xdotool for typing, chosen automatically on a first start under X11;
+      setup script handles apt, dnf, pacman and zypper. Tested here on a
+      real X11 test display.
 - [ ] First real run of the app on Ubuntu
 - [ ] Try each typing and hotkey method on real GNOME; the GNOME-permission
       ones were only tested against a stand-in desktop service

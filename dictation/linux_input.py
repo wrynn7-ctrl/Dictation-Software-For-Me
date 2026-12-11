@@ -114,7 +114,7 @@ class VirtualKeyboard:
 KEY_METHODS = ("uinput", "portal", "xdotool")
 TEXT_METHODS = ("keys", "keys+paste", "paste")
 PASTE_KEYS = ("ctrl+v", "ctrl+shift+v", "shift+insert")
-HOTKEY_METHODS = ("devices", "portal", "command")
+HOTKEY_METHODS = ("devices", "x11", "portal", "command")
 
 
 class Settings:
@@ -195,9 +195,14 @@ _XDOTOOL_KEYS = {
 }
 
 
+def x_key_name(vk: int) -> str:
+    """The X11 name of a key, as xdotool and the X server know it."""
+    return f"F{vk - 0x6F}" if 0x70 <= vk <= 0x87 else _XDOTOOL_KEYS.get(vk) or chr(vk).lower()
+
+
 def xdotool_combo(combo: str) -> str:
     mods, vk = parse(combo)
-    key = f"F{vk - 0x6F}" if 0x70 <= vk <= 0x87 else _XDOTOOL_KEYS.get(vk) or chr(vk).lower()
+    key = x_key_name(vk)
     names = {"ctrl": "ctrl", "shift": "shift", "alt": "alt", "win": "super"}
     return "+".join([names[m] for m in ("ctrl", "shift", "alt", "win") if m in mods] + [key])
 
@@ -439,6 +444,103 @@ class Listener:
             _held_modifiers.clear()
 
 
+class X11Listener:
+    """The hotkey registered with the X server (X11 sessions only). The server
+    then keeps the key from other programs, and no special permission is needed."""
+
+    def __init__(self, combo: str, mode: str, on_action: Callable[[str], None], display_name: str | None = None):
+        from .hotkey import START, STOP
+
+        try:
+            from Xlib import XK, X, display
+            from Xlib.error import DisplayError, XError
+        except ImportError:
+            raise OSError("The 'python-xlib' package is missing. Run linux/setup.sh again.") from None
+        self._X, self._mode, self._on_action = X, mode, on_action
+        self._actions, self._active, self._down = (START, STOP), False, False
+        mods, vk = parse(combo)
+        try:
+            self._display = display.Display(display_name)
+        except (DisplayError, XError, OSError) as exc:
+            raise OSError(f"Cannot reach an X11 display ({exc}). This hotkey method works only in an X11 "
+                          "session; choose another in Settings > Troubleshooting.") from None
+        self._keycode = self._display.keysym_to_keycode(XK.string_to_keysym(x_key_name(vk)))
+        if not self._keycode:
+            raise OSError(f"The key in \"{combo}\" is not on this keyboard layout.")
+        masks = {"ctrl": X.ControlMask, "shift": X.ShiftMask, "alt": X.Mod1Mask, "win": X.Mod4Mask}
+        wanted = 0
+        for name in mods:
+            wanted |= masks[name]
+        root = self._display.screen().root
+        from Xlib.error import BadAccess, CatchError
+
+        clash = CatchError(BadAccess)
+        for lock in (0, X.LockMask, X.Mod2Mask, X.LockMask | X.Mod2Mask):  # with Caps Lock / Num Lock on too
+            root.grab_key(self._keycode, wanted | lock, True, X.GrabModeAsync, X.GrabModeAsync,
+                          onerror=clash)
+        self._display.sync()
+        if clash.get_error():
+            self._display.close()
+            raise OSError(f"Another program already uses \"{combo}\" as a shortcut. Choose a different hotkey.")
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="hotkey", daemon=True)
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def _press(self) -> None:
+        if self._down:
+            return
+        self._down = True
+        if self._mode == "hold":
+            self._on_action(self._actions[0])
+        else:
+            self._active = not self._active
+            self._on_action(self._actions[0] if self._active else self._actions[1])
+
+    def _release(self) -> None:
+        self._down = False
+        if self._mode == "hold":
+            self._on_action(self._actions[1])
+
+    def _next(self, timeout: float):
+        import select
+
+        if not self._display.pending_events():
+            select.select([self._display.fileno()], [], [], timeout)
+        return self._display.next_event() if self._display.pending_events() else None
+
+    def _run(self) -> None:
+        X = self._X
+        try:
+            event = None
+            while not self._stop.is_set():
+                event = event or self._next(0.25)
+                if event is None:
+                    continue
+                current, event = event, None
+                if current.type == X.KeyPress and current.detail == self._keycode:
+                    self._press()
+                elif current.type == X.KeyRelease and current.detail == self._keycode:
+                    # A held key repeats as release+press pairs with the same time: not a real release.
+                    following = self._next(0.02)
+                    if (following is not None and following.type == X.KeyPress
+                            and following.detail == self._keycode and following.time == current.time):
+                        continue
+                    self._release()
+                    event = following
+        except Exception:
+            pass  # the display went away
+        finally:
+            try:
+                self._display.close()
+            except Exception:
+                pass
+
+
 def control_socket() -> str:
     runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/dictation-{os.getuid()}"
     os.makedirs(runtime, mode=0o700, exist_ok=True)
@@ -509,6 +611,8 @@ def listen(combo: str, mode: str, on_action: Callable[[str], None]):
         from .linux_portal import ShortcutListener
 
         listener = ShortcutListener(combo, mode, on_action)
+    elif settings.hotkey == "x11":
+        listener = X11Listener(combo, mode, on_action)
     elif settings.hotkey == "command":
         listener = CommandListener(mode, on_action)
     else:

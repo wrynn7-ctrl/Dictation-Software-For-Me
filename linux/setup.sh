@@ -1,17 +1,30 @@
 #!/usr/bin/env bash
-# One-time setup for the Dictation app on Ubuntu (GNOME, Wayland or X11).
+# One-time setup for the Dictation app on Linux: Ubuntu, Debian, Mint, Fedora,
+# Arch, openSUSE and relatives; Wayland or X11.
 # Run from the project folder:   bash linux/setup.sh
 # It asks for your password once, for the two steps that need administrator rights.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 echo "== Installing system packages =="
-sudo apt-get update
-sudo apt-get install -y python3-venv libportaudio2 libxcb-cursor0 wl-clipboard xclip
-# Only used if you pick xdotool in Settings > Troubleshooting (X11 sessions).
-sudo apt-get install -y xdotool || true
-# Shows tray icons in GNOME's top bar; already present on standard Ubuntu.
-sudo apt-get install -y gnome-shell-extension-appindicator || true
+# xdotool and xclip serve X11 sessions; wl-clipboard serves Wayland ones.
+if command -v apt-get >/dev/null; then
+    sudo apt-get update
+    sudo apt-get install -y python3-venv libportaudio2 libxcb-cursor0 wl-clipboard xclip xdotool
+    # Shows tray icons in GNOME's top bar; already present on standard Ubuntu.
+    sudo apt-get install -y gnome-shell-extension-appindicator || true
+elif command -v dnf >/dev/null; then
+    sudo dnf install -y python3 portaudio xcb-util-cursor wl-clipboard xclip xdotool
+    sudo dnf install -y gnome-shell-extension-appindicator || true
+elif command -v pacman >/dev/null; then
+    sudo pacman -S --needed --noconfirm python portaudio xcb-util-cursor wl-clipboard xclip xdotool
+elif command -v zypper >/dev/null; then
+    sudo zypper install -y python3 portaudio xcb-util-cursor wl-clipboard xclip xdotool
+else
+    echo "Unknown package manager. Install these yourself, then run this script again:"
+    echo "  Python 3 with venv, PortAudio, xcb-util-cursor, wl-clipboard, xclip, xdotool"
+    exit 1
+fi
 
 echo "== Allowing this account to read the keyboard (hotkey) and type (virtual keyboard) =="
 # The hotkey is read from /dev/input and text is typed through /dev/uinput.
@@ -22,6 +35,7 @@ echo uinput | sudo tee /etc/modules-load.d/dictation-uinput.conf >/dev/null
 sudo modprobe uinput
 sudo udevadm control --reload-rules
 sudo udevadm trigger --name-match=uinput
+getent group input >/dev/null || sudo groupadd input
 sudo usermod -aG input "$USER"
 
 echo "== Installing the app into .venv =="
@@ -49,6 +63,7 @@ cat <<DONE
 Setup finished. Two things left:
 
   1. LOG OUT and back in (or restart), so the new keyboard permission takes effect.
+     (Not needed on an X11 desktop: there the app uses X11's own typing and hotkey.)
   2. Sign this device in to your dictation server:
          .venv/bin/python -m dictation --sign-in SERVER_ADDRESS
 

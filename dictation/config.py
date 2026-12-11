@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
@@ -51,7 +52,7 @@ class Config:
     linux_keys: str = "uinput"  # "uinput", "portal" or "xdotool"
     linux_text: str = "keys"  # "keys", "keys+paste" or "paste"
     linux_paste_keys: str = "ctrl+v"  # or "ctrl+shift+v", "shift+insert"
-    linux_hotkey: str = "devices"  # "devices", "portal" or "command"
+    linux_hotkey: str = "devices"  # "devices", "x11", "portal" or "command"
     # Dictation server: when on, speech is sent to it instead of this computer's GPU.
     server_enabled: bool = False
     server_url: str = ""
@@ -69,7 +70,7 @@ class Config:
         for name, allowed in (("linux_keys", ("uinput", "portal", "xdotool")),
                               ("linux_text", ("keys", "keys+paste", "paste")),
                               ("linux_paste_keys", ("ctrl+v", "ctrl+shift+v", "shift+insert")),
-                              ("linux_hotkey", ("devices", "portal", "command"))):
+                              ("linux_hotkey", ("devices", "x11", "portal", "command"))):
             if getattr(self, name) not in allowed:
                 raise ValueError(f"{name} must be one of {', '.join(allowed)}, not {getattr(self, name)!r}")
         if self.punctuation not in ("auto", "spoken", "both"):
@@ -86,6 +87,9 @@ def load(path: Path | None = None) -> Config:
     path = path or default_path()
     if not path.exists():
         cfg = Config()
+        if sys.platform == "linux" and os.environ.get("XDG_SESSION_TYPE") == "x11":
+            # An X11 desktop: use its own typing and hotkey routes, which need no special permission.
+            cfg.linux_keys, cfg.linux_hotkey = "xdotool", "x11"
         save(cfg, path)
         return cfg
     data = json.loads(path.read_text(encoding="utf-8"))
