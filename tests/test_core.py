@@ -729,3 +729,86 @@ def test_hardware_detection_and_advice():
     assert status == diagnose.WARN and "Parakeet, English on the processor would suit it better" in detail
     assert diagnose._hardware(cfg, detect=lambda: found)[0] == diagnose.OK
     assert diagnose._hardware(replace(cfg, engine="parakeet-v2", device="cpu"), detect=lambda: Hardware(cores=8))[0] == diagnose.OK
+
+
+def test_press_once_mode_types_one_phrase_then_stops():
+    rig = _Rig(mode="pause")
+    rig.wait(ctl.READY)
+    rig.listeners[0].press(START)
+    rig.wait(ctl.RECORDING)
+    rig.say()
+    rig.wait(ctl.READY)  # stopped by itself at the pause
+    assert len(rig.typed) == 1 and rig.recorder.sink is None
+    rig.listeners[0].press(STOP)  # the next press starts again, whatever the key hook calls it
+    rig.wait(ctl.RECORDING)
+    rig.say()
+    rig.wait(ctl.READY)
+    assert len(rig.typed) == 2
+    rig.listeners[0].press(START)
+    rig.wait(ctl.RECORDING)
+    rig.listeners[0].press(STOP)  # pressed again before speaking: just stops
+    rig.wait(ctl.READY)
+    assert len(rig.typed) == 2
+    rig.controller.quit()
+
+
+def test_short_phrases_can_lose_their_full_stop():
+    from dictation.text import drop_short_stop
+
+    assert drop_short_stop(" John Smith.") == " John Smith"
+    assert drop_short_stop("One two three four.") == "One two three four"
+    assert drop_short_stop("One two three four five.") == "One two three four five."  # a real sentence
+    assert drop_short_stop("Really?") == "Really?" and drop_short_stop("Wait...") == "Wait..."
+    assert drop_short_stop("") == "" and drop_short_stop(".") == ""
+
+    heard = ["John Smith.", "This is a longer sentence.", "Scratch that."]
+    rig = _Rig(engine_factory=lambda cfg: _FakeEngine(heard), mode="continuous", short_phrase_stop=False)
+    rig.wait(ctl.READY)
+    rig.listeners[0].press(START)
+    rig.wait(ctl.RECORDING)
+    for _ in heard:
+        rig.say()
+    rig.until(lambda: len(rig.typed) == 3)
+    assert rig.typed[0].strip() == "John Smith" and rig.typed[0][0] == "J"  # capital kept
+    assert rig.typed[1].strip() == "This is a longer sentence."
+    assert rig.typed[2] == "\b" * len(rig.typed[1])  # commands are still obeyed
+    rig.controller.quit()
+
+    kept = _Rig(engine_factory=lambda cfg: _FakeEngine(["John Smith."]), mode="continuous")  # the default
+    kept.wait(ctl.READY)
+    kept.listeners[0].press(START)
+    kept.wait(ctl.RECORDING)
+    kept.say()
+    kept.until(lambda: len(kept.typed) == 1)
+    assert kept.typed[0].strip() == "John Smith."
+    kept.controller.quit()
+
+
+def test_typing_delay(monkeypatch):
+    from dataclasses import replace
+
+    typed, waits = [], []
+    ctl.type_slowly("Hi\b", typed.append, 0.01, sleep=waits.append)
+    assert typed == ["H", "i", "\b"] and waits == [0.01] * 3
+
+    class Keys:
+        @staticmethod
+        def type_text(text):
+            typed.append(text)
+
+    monkeypatch.setattr(ctl, "_keys", lambda: Keys)
+    monkeypatch.setattr(ctl.time, "sleep", waits.append)
+    typed.clear(), waits.clear()
+    ctl._configure_input(config.Config())  # off by default: one piece, no waiting
+    ctl._default_typer("Hello")
+    assert typed == ["Hello"] and waits == []
+    ctl._configure_input(replace(config.Config(), typing_delay_enabled=True, typing_delay_ms=20))
+    ctl._default_typer("Hey")
+    assert typed[1:] == ["H", "e", "y"] and waits == [0.02] * 3
+    ctl._configure_input(config.Config())
+    assert ctl._typing_delay == 0
+
+    with pytest.raises(ValueError):
+        replace(config.Config(), typing_delay_ms=0).validate()
+    with pytest.raises(ValueError):
+        replace(config.Config(), status_window_pos=[1]).validate()

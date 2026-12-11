@@ -66,9 +66,30 @@ Choose one under **Hotkey mode** in the tray menu or the settings window.
 | Hold to talk | Hold the hotkey, speak, release; the text is typed on release |
 | Press to start, press again to type | Press, speak for as long as you like, press again |
 | Continuous | Press once to start listening. Each phrase is typed when you pause. Press again to stop |
+| Press once | Press, speak, and stop talking: the phrase is typed at your first pause and the microphone closes by itself. Press again for the next one |
 
-In continuous mode the length of pause that ends a phrase is adjustable
-(default 0.7 seconds). Shorter feels faster but may split a sentence in two.
+In the continuous and press-once modes the length of pause that ends a phrase
+is adjustable (default 0.7 seconds). Shorter feels faster but may split a
+sentence in two.
+
+### Status window
+
+Tick **Show status window** in the tray menu (or on the General tab) for a
+small box on screen that says Listening, Transcribing or Asleep. It is off
+unless you ask for it, hides itself while nothing is happening, and never
+takes the keyboard away from the window you are dictating into. Drag it
+anywhere and it stays there; double-click it to hide it again.
+
+### Other General options
+
+- **End short phrases with a full stop** (on). Untick it and a phrase of four
+  words or fewer is typed without the full stop the speech model adds
+  ("John Smith" rather than "John Smith."), which suits names and search
+  boxes. Capital letters are kept either way, and it has no effect in
+  "Spoken only" punctuation.
+- **Type more slowly** (off; 10 ms per character when on). For programs that
+  lose letters when text arrives at full speed, such as some remote desktops
+  and web forms. At 10 ms a 100-character sentence takes about a second.
 
 ## Voice commands
 
@@ -194,8 +215,8 @@ run, which can also be edited by hand (restart the app afterwards):
 | Setting | Default | Meaning |
 |---|---|---|
 | `hotkey` | `ctrl+shift+space` | Modifiers plus one key, e.g. `f9`, `ctrl+alt+d` |
-| `mode` | `hold` | `hold`, `toggle` or `continuous` (see Ways to dictate) |
-| `pause_seconds` | `0.7` | Continuous mode: quiet time that ends a phrase |
+| `mode` | `hold` | `hold`, `toggle`, `continuous` or `pause` (see Ways to dictate) |
+| `pause_seconds` | `0.7` | Continuous and press-once modes: quiet time that ends a phrase |
 | `model` | `large-v3-turbo` | Any faster-whisper model name |
 | `device` / `compute_type` | `cuda` / `float16` | Use `cpu` / `int8` without an NVIDIA GPU |
 | `language` | `en` | Language code, or `""` to auto-detect |
@@ -203,6 +224,9 @@ run, which can also be edited by hand (restart the app afterwards):
 | `input_device` | `null` | Microphone name or number from `python -m dictation --list-devices` |
 | `keep_mic_open` | `true` | Keeps the microphone open so the first word is never clipped |
 | `beep` | `true` | Short tones when recording starts and stops |
+| `status_window` | `false` | The on-screen status window; `status_window_pos` remembers where you dragged it |
+| `short_phrase_stop` | `true` | `false` drops the full stop from phrases of four words or fewer |
+| `typing_delay_enabled` / `typing_delay_ms` | `false` / `10` | Wait after each character typed |
 
 ## Spoken punctuation
 

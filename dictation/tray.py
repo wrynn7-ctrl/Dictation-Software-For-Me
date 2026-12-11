@@ -31,6 +31,7 @@ MODE_LABELS = [
     ("hold", "Hold to talk"),
     ("toggle", "Press to start, press again to type"),
     ("continuous", "Continuous: types at every pause"),
+    ("pause", "Press once: types at your first pause, then stops"),
 ]
 
 
@@ -66,6 +67,7 @@ def status_text(state: str, cfg: Config) -> str:
         "hold": f"On: hold {cfg.hotkey} to dictate",
         "toggle": f"On: press {cfg.hotkey} to dictate",
         "continuous": f"On: press {cfg.hotkey} to start listening",
+        "pause": f"On: press {cfg.hotkey}, speak, then pause",
     }[cfg.mode]
     from .text import alternatives
 
@@ -126,6 +128,13 @@ class Tray(QObject):
             group.addAction(action)
             self.mode_actions[mode] = action
 
+        self.status_toggle = self.menu.addAction("Show status window")
+        self.status_toggle.setCheckable(True)
+        self.status_toggle.setChecked(cfg.status_window)
+        self.status_toggle.triggered.connect(self.set_status_window)
+        self.status_window = None
+        self._state = ctl.LOADING
+
         if sys.platform in ("win32", "linux"):
             self.autostart = self.menu.addAction("Start with Windows" if sys.platform == "win32" else "Start at login")
             self.autostart.setCheckable(True)
@@ -159,6 +168,7 @@ class Tray(QObject):
             on_request=self.request.emit, macros=self.macros, on_heard=self.heard.emit,
             on_phrase=lambda text, audio_s, took_s: print(f"{audio_s:.1f}s audio transcribed in {took_s:.2f}s"),
         )
+        self._use_status_window(cfg)
         self.show_state(ctl.LOADING)
         self.tray.show()
         self.controller.start()
@@ -168,7 +178,47 @@ class Tray(QObject):
                 "The macro file was changed outside this app, so macros are switched off. "
                 "Open Macros… from this icon's menu for details."))
 
+    # -- the optional on-screen status window ----------------------------------------
+    def _use_status_window(self, cfg: Config) -> None:
+        """Create, move or remove the status window to match the settings."""
+        self.status_toggle.setChecked(cfg.status_window)
+        if not cfg.status_window:
+            if self.status_window is not None:
+                self.status_window.close()
+                self.status_window.deleteLater()
+                self.status_window = None
+            return
+        if self.status_window is None:
+            from .status_window import StatusWindow
+
+            self.status_window = StatusWindow(COLORS, cfg.status_window_pos)
+            self.status_window.moved.connect(self._status_window_moved)
+            self.status_window.dismissed.connect(lambda: self.set_status_window(False))
+        self.status_window.show_state(self._state)
+
+    def _save_fields(self, **fields) -> None:
+        """Change a few settings in the file without disturbing anything else in it."""
+        for name, value in fields.items():
+            setattr(self.cfg, name, value)
+        try:
+            saved = config_mod.load(self.config_path)  # keep any hand edits to the file
+        except ValueError:
+            return
+        for name, value in fields.items():
+            setattr(saved, name, value)
+        config_mod.save(saved, self.config_path)
+
+    def set_status_window(self, shown: bool) -> None:
+        self._save_fields(status_window=bool(shown))
+        self._use_status_window(self.cfg)
+
+    def _status_window_moved(self, x: int, y: int) -> None:
+        self._save_fields(status_window_pos=[x, y])
+
     def show_state(self, state: str) -> None:
+        self._state = state
+        if self.status_window is not None:
+            self.status_window.show_state(state)
         text = status_text(state, self.cfg)
         self.tray.setIcon(self.icons[state])
         self.tray.setToolTip(f"Dictation: {text}")
@@ -215,6 +265,7 @@ class Tray(QObject):
         config_mod.save(cfg, self.config_path)
         self.cfg = cfg
         self.mode_actions[cfg.mode].setChecked(True)
+        self._use_status_window(cfg)
         self.controller.apply_config(cfg)
         if cfg.server_enabled and edition.NETWORKED:
             from . import remote

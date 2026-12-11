@@ -148,6 +148,18 @@ def prepare(transcript: str) -> str:
     return text + " "
 
 
+SHORT_PHRASE_WORDS = 4
+
+
+def drop_short_stop(transcript: str, max_words: int = SHORT_PHRASE_WORDS) -> str:
+    """Remove the full stop the model puts after a phrase of a few words ("John Smith.").
+    Capitals, question marks and longer sentences are left alone."""
+    text = transcript.rstrip()
+    if text.endswith(".") and not text.endswith("..") and 0 < len(text.split()) <= max_words:
+        return text[:-1]
+    return transcript
+
+
 def _uncapitalize(word: str) -> str:
     """Undo a capital the model added only because it started a sentence."""
     if word == "I" or word.startswith("I'") or not word[1:].islower():

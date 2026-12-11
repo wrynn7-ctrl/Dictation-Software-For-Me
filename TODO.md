@@ -117,6 +117,15 @@ Add to it whenever something is decided.
 - Hardware detection only suggests; it never changes settings by itself. You
   press "Use the suggested settings" and then Save.
 - The checks that need a person are listed in `TEST-DRIVE.md`; tick them there.
+- Looked at savbell/whisper-writer for ideas (its code is GPL, so nothing was
+  copied). Taken from it: an optional status window, a typing delay, an option
+  to drop the full stop from short phrases, and a press-once mode. Not taken:
+  sending speech to a cloud service, and a free-text prompt box.
+- Status window: off by default, toggled from the tray menu and from Settings,
+  because Dragon's sometimes got in the way.
+- Typing delay: off by default, 10 ms per character when switched on.
+- Short phrases keep their full stop by default and always keep their capital.
+- Press-once is a fourth hotkey mode; continuous remains the one in daily use.
 
 ## Done
 

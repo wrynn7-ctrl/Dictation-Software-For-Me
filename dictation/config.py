@@ -10,14 +10,15 @@ from pathlib import Path
 from .text import DEFAULT_SPOKEN, DEFAULT_VOICE_COMMANDS
 
 
-MODES = ("hold", "toggle", "continuous")
+MODES = ("hold", "toggle", "continuous", "pause")
 
 
 @dataclass
 class Config:
     hotkey: str = "ctrl+shift+space"
     # "hold" = talk while held; "toggle" = press, talk, press, then it types;
-    # "continuous" = press to start, types at every pause, press to stop
+    # "continuous" = press to start, types at every pause, press to stop;
+    # "pause" = press once, types at the first pause, then stops by itself
     mode: str = "hold"
     pause_seconds: float = 0.7  # continuous mode: quiet time that ends a phrase
     engine: str = "whisper"  # "whisper", "parakeet-v2" (English) or "parakeet-v3" (25 European languages)
@@ -48,6 +49,14 @@ class Config:
     input_device: str | int | None = None  # None = Windows default microphone
     keep_mic_open: bool = True  # avoids clipping the first word
     beep: bool = True
+    # A small box on screen showing "Listening" / "Transcribing"; drag it where you like.
+    status_window: bool = False
+    status_window_pos: list[int] | None = None  # None = bottom centre of the main screen
+    # For programs that lose letters when text arrives at full speed.
+    typing_delay_enabled: bool = False
+    typing_delay_ms: int = 10  # wait after each character
+    # Off = a phrase of a few words ("John Smith.") is typed without the full stop the model adds.
+    short_phrase_stop: bool = True
     # Linux only (Settings > Troubleshooting): how keys are pressed, how text is
     # entered, the paste key, and where the hotkey comes from.
     linux_keys: str = "uinput"  # "uinput", "portal" or "xdotool"
@@ -69,6 +78,11 @@ class Config:
             raise ValueError(f"mode must be one of {', '.join(MODES)}, not {self.mode!r}")
         if not 0.2 <= self.pause_seconds <= 5:
             raise ValueError("pause_seconds must be between 0.2 and 5")
+        if not 1 <= self.typing_delay_ms <= 500:
+            raise ValueError("typing_delay_ms must be between 1 and 500")
+        pos = self.status_window_pos
+        if pos is not None and not (isinstance(pos, list) and len(pos) == 2 and all(isinstance(n, int) for n in pos)):
+            raise ValueError("status_window_pos must be two whole numbers, or null")
         for name, allowed in (("linux_keys", ("uinput", "portal", "xdotool")),
                               ("linux_text", ("keys", "keys+paste", "paste")),
                               ("linux_paste_keys", ("ctrl+v", "ctrl+shift+v", "shift+insert")),

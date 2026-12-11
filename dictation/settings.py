@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout,
-    QHeaderView, QKeySequenceEdit, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QTableWidget,
+    QHeaderView, QKeySequenceEdit, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QSpinBox, QTableWidget,
     QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 
@@ -247,7 +247,7 @@ class SettingsDialog(QDialog):
         self.pause.setDecimals(1)
         self.pause.setSuffix(" seconds")
         self.pause.setValue(cfg.pause_seconds)
-        self.pause.setToolTip("Continuous mode: how long you stop speaking before the phrase is typed. "
+        self.pause.setToolTip("Continuous and press-once modes: how long you stop speaking before the phrase is typed. "
                               "Shorter is faster but may split sentences.")
         self.punctuation = _combo(
             [("Automatic", "auto"),
@@ -261,6 +261,29 @@ class SettingsDialog(QDialog):
         self.keep_mic_open.setChecked(cfg.keep_mic_open)
         self.keep_mic_open.setToolTip("Prevents the first word being cut off. Turn off to open the microphone only while you dictate.")
 
+        self.status_window = QCheckBox("Show a small status window on screen while dictating")
+        self.status_window.setChecked(cfg.status_window)
+        self.status_window.setToolTip("Shows Listening, Transcribing or Asleep. Drag it anywhere; double-click it to hide it. "
+                                      "Also in the tray icon's menu.")
+        self.short_stop = QCheckBox("End short phrases with a full stop")
+        self.short_stop.setChecked(cfg.short_phrase_stop)
+        self.short_stop.setToolTip("Untick to type a phrase of four words or fewer without the full stop the speech "
+                                   "model adds, e.g. for names and search boxes. Capital letters are kept either way.")
+        self.typing_delay_on = QCheckBox("Type more slowly, waiting after each character for")
+        self.typing_delay_on.setChecked(cfg.typing_delay_enabled)
+        self.typing_delay_on.setToolTip("For programs that lose letters when text arrives at full speed, "
+                                        "such as some remote desktops and web forms.")
+        self.typing_delay = QSpinBox()
+        self.typing_delay.setRange(1, 500)
+        self.typing_delay.setSuffix(" ms")
+        self.typing_delay.setValue(cfg.typing_delay_ms)
+        self.typing_delay.setEnabled(cfg.typing_delay_enabled)
+        self.typing_delay_on.toggled.connect(self.typing_delay.setEnabled)
+        delay_row = QHBoxLayout()
+        delay_row.addWidget(self.typing_delay_on)
+        delay_row.addWidget(self.typing_delay)
+        delay_row.addStretch()
+
         page = QWidget()
         form = QFormLayout(page)
         form.addRow("Hotkey", self.hotkey)
@@ -273,6 +296,9 @@ class SettingsDialog(QDialog):
         form.addRow("Microphone", self.microphone)
         form.addRow("", self.beep)
         form.addRow("", self.keep_mic_open)
+        form.addRow("", self.status_window)
+        form.addRow("", self.short_stop)
+        form.addRow("", delay_row)
         return page
 
     def _commands_tab(self) -> QWidget:
@@ -697,6 +723,8 @@ class SettingsDialog(QDialog):
             literal_word_enabled=self.literal_on.isChecked(), literal_word=literal or self.cfg.literal_word,
             engine=self.engine.currentData(), model=value(self.model), device=self.device.currentData(),
             compute_type=value(self.compute_type), language=self.language.text().strip(),
+            status_window=self.status_window.isChecked(), short_phrase_stop=self.short_stop.isChecked(),
+            typing_delay_enabled=self.typing_delay_on.isChecked(), typing_delay_ms=self.typing_delay.value(),
         )
         cfg = replace(cfg, **self._linux_choices())
         if self.server_on.isChecked() and not self._server["server_device_id"]:

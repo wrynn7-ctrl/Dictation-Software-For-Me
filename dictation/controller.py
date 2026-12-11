@@ -15,7 +15,7 @@ from . import hotkey
 from . import macros as macros_mod
 from .audio import SAMPLE_RATE, Recorder
 from .config import Config
-from .text import Formatter, match_command
+from .text import Formatter, drop_short_stop, match_command
 
 MIN_SECONDS = 0.3  # shorter clips are accidental key taps
 
@@ -51,8 +51,23 @@ def _keys():
     return linux_input
 
 
+_typing_delay = 0.0  # seconds to wait after each character; 0 = type at full speed
+
+
+def type_slowly(text: str, type_text, delay: float, sleep=None) -> None:
+    """Type one character at a time with a wait after each, for programs that drop letters."""
+    for ch in text:
+        type_text(ch)
+        (sleep or time.sleep)(delay)
+
+
 def _configure_input(cfg: Config) -> None:
     import sys
+
+    global _typing_delay
+    _typing_delay = cfg.typing_delay_ms / 1000 if cfg.typing_delay_enabled else 0.0
+    if sys.platform == "linux" and cfg.linux_text == "paste":
+        _typing_delay = 0.0  # pasted text arrives in one piece; there is nothing to slow down
 
     if sys.platform == "linux":
         from . import linux_input
@@ -61,11 +76,14 @@ def _configure_input(cfg: Config) -> None:
 
 
 def _default_typer(text: str) -> None:
-    _keys().type_text(text)
+    if _typing_delay > 0:
+        type_slowly(text, _keys().type_text, _typing_delay)
+    else:
+        _keys().type_text(text)
 
 
 def _default_macro_runner(steps: list[dict]) -> None:
-    type_text, press_keys = _keys().type_text, _keys().press_keys
+    type_text, press_keys = _default_typer, _keys().press_keys
     macros_mod.run(steps, type_text=type_text, press_keys=press_keys)
 
 
@@ -261,7 +279,7 @@ class Controller:
         elif self._suspended:
             pass
         elif kind == "hotkey" and self._listener is not None:
-            if self.cfg.mode == "continuous":  # every press flips listening on or off
+            if self.cfg.mode in ("continuous", "pause"):  # every press flips listening on or off
                 if self._segmenter is None:
                     self._start_listening()
                 else:
@@ -275,6 +293,9 @@ class Controller:
                 if self._segmenter is None or self._suspended:  # a voice command just took over
                     break
                 self._transcribe_and_act(phrase)
+                if self.cfg.mode == "pause" and self._segmenter is not None:
+                    self._stop_listening(type_rest=False)  # one phrase per press
+                    break
 
     def _enable(self) -> None:
         try:
@@ -332,9 +353,9 @@ class Controller:
         if self.cfg.beep:
             self._beep(880)
 
-    def _stop_listening(self) -> None:
+    def _stop_listening(self, type_rest: bool = True) -> None:
         self._recorder.stream_to(None)
-        unfinished = self._segmenter.flush()
+        unfinished = self._segmenter.flush() if type_rest else None
         asleep, self._segmenter, self._asleep = self._asleep, None, False
         if self.cfg.beep:
             self._beep(660)
@@ -393,6 +414,8 @@ class Controller:
             return f"macro: {macro['phrase']}"
         else:  # ordinary words, or a command that does not apply right now
             before = self._formatter.snapshot()
+            if not self.cfg.short_phrase_stop and self.cfg.punctuation != "spoken":
+                transcript = drop_short_stop(transcript)
             text = self._formatter.format(transcript)
             self._on_phrase(text, audio_s, took)
             if text:

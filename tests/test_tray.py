@@ -5,6 +5,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6.QtWidgets")  # skipped where Qt cannot load
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
 from PySide6.QtGui import QKeySequence
@@ -284,3 +285,49 @@ def test_hardware_button_suggests_and_applies_settings(app):
     dialog = settings.SettingsDialog(config.Config(), microphones=lambda: [])
     dialog._detect_hardware(detect=lambda: card)
     assert "already match" in dialog.hardware_report.text() and dialog.use_advice_button.isHidden()
+
+
+def test_status_window_follows_state_and_can_be_toggled(app, tmp_path):
+    path = tmp_path / "config.json"
+    t = tray.Tray(config.load(path), path, None, controller_factory=FakeController)
+    assert t.status_window is None and not t.status_toggle.isChecked()  # off unless asked for
+
+    t.status_toggle.trigger()  # from the tray menu
+    window = t.status_window
+    assert window is not None and config.load(path).status_window
+    assert window.isVisible() and window._text == "Loading…"
+    t.show_state(ctl.READY)
+    assert not window.isVisible()  # out of the way while nothing is happening
+    t.show_state(ctl.RECORDING)
+    assert window.isVisible() and window._text == "Listening"
+    t.show_state(ctl.SLEEPING)
+    assert window._text == "Asleep"
+    assert window.windowFlags() & Qt.WindowType.WindowDoesNotAcceptFocus  # never takes the keyboard
+
+    window.moved.emit(40, 50)  # dragged
+    assert config.load(path).status_window_pos == [40, 50]
+
+    window.dismissed.emit()  # double-clicked
+    assert t.status_window is None and not t.status_toggle.isChecked() and not config.load(path).status_window
+
+    from dataclasses import replace
+    t.apply_settings(replace(config.load(path), status_window=True))  # from the settings window
+    assert t.status_window is not None and t.status_toggle.isChecked()
+    assert t.status_window.isVisible()  # the state at the time (asleep) is shown at once
+    t.exit()
+
+
+def test_new_general_settings(app):
+    dialog = settings.SettingsDialog(config.Config(), microphones=lambda: [])
+    assert not dialog.status_window.isChecked() and dialog.short_stop.isChecked()
+    assert not dialog.typing_delay_on.isChecked() and not dialog.typing_delay.isEnabled()
+    assert dialog.typing_delay.value() == 10
+    dialog.status_window.setChecked(True)
+    dialog.short_stop.setChecked(False)
+    dialog.typing_delay_on.setChecked(True)
+    assert dialog.typing_delay.isEnabled()
+    dialog.typing_delay.setValue(25)
+    dialog.mode.setCurrentIndex(dialog.mode.findData("pause"))
+    cfg = dialog.new_config()
+    assert (cfg.status_window, cfg.short_phrase_stop, cfg.typing_delay_enabled, cfg.typing_delay_ms, cfg.mode) == (
+        True, False, True, 25, "pause")

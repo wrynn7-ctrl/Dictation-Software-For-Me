@@ -87,6 +87,28 @@ Open Notepad and keep the cursor in it.
       you and refuse to run any macro. Put the letter back and restart: the
       macros work again.
 
+## 4b. The newest options (10 minutes)
+
+These were added after parts 1 to 4 were ticked.
+
+- [ ] **Status window.** Tray menu > **Show status window**. In continuous
+      mode it should say Listening, then Transcribing, then Listening again,
+      and Asleep after "go to sleep". Typing must keep going into Notepad
+      while it is showing.
+- [ ] **Moving and hiding it.** Drag it somewhere else, exit and restart the
+      app: it comes back in the same place. Double-click it: it disappears
+      and the tray menu item is unticked. The tick box on the General tab
+      does the same job.
+- [ ] **Short phrases.** General tab: untick "End short phrases with a full
+      stop". Say "John Smith": no full stop, capitals kept. Say a full
+      sentence: it keeps its full stop. Tick the box again if you prefer.
+- [ ] **Typing delay.** General tab: tick "Type more slowly", leave 10 ms.
+      Dictate a sentence: it appears a little more slowly, with nothing
+      missing. "Scratch that" still removes it. Untick afterwards.
+- [ ] **Press-once mode.** Hotkey mode > "Press once". Press the hotkey, say
+      one sentence and stop: it is typed and the icon goes back to green by
+      itself. Press again for the next sentence.
+
 ## 5. The server, between two computers (an evening)
 
 On the 5080 PC (see "Dictation server" in the README):
