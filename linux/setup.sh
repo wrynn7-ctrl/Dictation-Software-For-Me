@@ -7,7 +7,9 @@ cd "$(dirname "$0")/.."
 
 echo "== Installing system packages =="
 sudo apt-get update
-sudo apt-get install -y python3-venv libportaudio2 libxcb-cursor0
+sudo apt-get install -y python3-venv libportaudio2 libxcb-cursor0 wl-clipboard xclip
+# Only used if you pick xdotool in Settings > Troubleshooting (X11 sessions).
+sudo apt-get install -y xdotool || true
 # Shows tray icons in GNOME's top bar; already present on standard Ubuntu.
 sudo apt-get install -y gnome-shell-extension-appindicator || true
 
@@ -29,7 +31,8 @@ python3 -m venv .venv
 
 echo "== Adding Dictation to the applications menu =="
 mkdir -p "$HOME/.local/share/applications"
-cat > "$HOME/.local/share/applications/dictation.desktop" <<ENTRY
+rm -f "$HOME/.local/share/applications/dictation.desktop"
+cat > "$HOME/.local/share/applications/com.dictation.Dictation.desktop" <<ENTRY
 [Desktop Entry]
 Type=Application
 Name=Dictation
@@ -50,4 +53,7 @@ Setup finished. Two things left:
          .venv/bin/python -m dictation --sign-in SERVER_ADDRESS
 
 Then start "Dictation" from the applications menu.
+
+If typing or the hotkey misbehaves, open Settings > Troubleshooting from the
+tray icon: it can check this computer and switch to other methods.
 DONE

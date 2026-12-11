@@ -104,6 +104,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--list-devices", action="store_true", help="list microphones and exit")
     parser.add_argument("--sign-in", metavar="ADDRESS",
                         help="sign this device in to a dictation server from the terminal, then exit")
+    parser.add_argument("--toggle", action="store_true",
+                        help="Linux: start or stop dictating in the running app (for a desktop keyboard shortcut)")
     parser.add_argument("--self-test", type=Path, metavar="FILE",
                         help="check that every component loads, write a report to FILE and exit")
     args = parser.parse_args(argv)
@@ -112,6 +114,16 @@ def main(argv: list[str] | None = None) -> int:
         from .selftest import run as self_test
 
         return self_test(args.self_test)
+    if args.toggle:
+        if sys.platform != "linux":
+            print("--toggle is for Linux.")
+            return 1
+        from .linux_input import send_toggle
+
+        if send_toggle():
+            return 0
+        print("Dictation is not running, or its hotkey method is not set to \"A command\" in Settings > Troubleshooting.")
+        return 1
     if args.list_devices:
         import sounddevice as sd
 

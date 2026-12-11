@@ -51,6 +51,15 @@ def _keys():
     return linux_input
 
 
+def _configure_input(cfg: Config) -> None:
+    import sys
+
+    if sys.platform == "linux":
+        from . import linux_input
+
+        linux_input.configure(cfg)
+
+
 def _default_typer(text: str) -> None:
     _keys().type_text(text)
 
@@ -94,6 +103,7 @@ class Controller:
         macro_runner: Callable[[list[dict]], None] = _default_macro_runner,
     ):
         self.cfg = cfg
+        _configure_input(cfg)
         self.state = LOADING
         self._on_state, self._on_notice, self._on_phrase = on_state, on_notice, on_phrase
         self._on_request = on_request
@@ -195,7 +205,8 @@ class Controller:
     def _apply_config(self, cfg: Config) -> None:
         old, was_off = self.cfg, self.state == OFF
         engine = ("model", "device", "compute_type", "server_enabled", "server_url", "server_device_id")
-        restart = ("hotkey", "mode", "input_device", "keep_mic_open") + engine
+        restart = ("hotkey", "mode", "input_device", "keep_mic_open", "linux_hotkey") + engine
+        _configure_input(cfg)
         if self._engine is not None and all(getattr(old, f) == getattr(cfg, f) for f in restart):
             # Only wording changed (vocabulary, shortcuts, commands…): carry on listening.
             self.cfg = cfg

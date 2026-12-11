@@ -357,6 +357,40 @@ Dictation to the applications menu. Then:
    ```
 3. Start **Dictation** from the applications menu. The icon appears in the top bar.
 
+### If typing or the hotkey does not work
+
+Open **Settings > Troubleshooting** from the tray icon.
+
+- **Check this computer** tests the microphone, the server connection, and
+  which typing and hotkey methods are available here, with advice for each
+  problem. **Copy results** puts the report on the clipboard.
+- **Test typing in 3 seconds** types a sample sentence into whichever window
+  you click in, using the choices on the tab even before you save them.
+
+The choices:
+
+| Setting | Options |
+|---|---|
+| Press keys using | **Virtual keyboard** (default; US layout; needs the `input` group). **GNOME remote-control permission** (any layout; GNOME asks you to allow it once; no `input` group needed). **xdotool** (X11 sessions only). |
+| Enter text by | **Typing each key** (default). **Typing, but pasting unusual characters** (accents, curly quotes, dashes go through the clipboard). **Pasting everything** (fastest, any character). |
+| Paste with | **Ctrl+V** (most programs), **Ctrl+Shift+V** (terminals), **Shift+Insert** (works in both). |
+| Get the hotkey from | **Keyboard devices** (default; needs the `input` group). **GNOME shortcut permission** (recent GNOME only; hides the hotkey from other programs). **A command** (you bind a key yourself, below). |
+
+Pasting briefly replaces your clipboard and then puts back what was there,
+if it was text.
+
+**A command as the hotkey:** choose it, save, then in GNOME's Settings >
+Keyboard > View and Customise Shortcuts > Custom Shortcuts add one that runs
+the line below (with your own path). Each press starts or stops dictating,
+so hold-to-talk is not available with this method.
+
+```bash
+/path/to/Dictation-Software-For-Me/.venv/bin/python -m dictation --toggle
+```
+
+With "GNOME remote-control permission" for keys and either of the last two
+hotkey methods, the app does not need the `input` group at all.
+
 How it differs from Windows:
 
 - **The hotkey is not hidden from the program you are in.** Windows lets the

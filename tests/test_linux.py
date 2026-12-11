@@ -208,3 +208,324 @@ def test_sign_in_from_the_terminal(tmp_path, monkeypatch, capsys):
     cfg = config.load(path)
     assert cfg.server_enabled and cfg.server_user == "wren" and cfg.server_fingerprint == tls.fingerprint(cert)
     assert store.devices()[0]["id"] == cfg.server_device_id and (path.parent / cfg.server_key_file).exists()
+
+
+# -- choosing how text is entered --------------------------------------------------------
+def test_text_is_split_by_method():
+    can = li.UinputSender.can_type
+    assert li.plan("Hi there.\nOK", can, "keys") == [("type", "Hi there.\nOK")]
+    assert li.plan("café—x", can, "keys") == [("type", "caf"), ("unicode", "é"), ("unicode", "—"), ("type", "x")]
+    assert li.plan("café—x", can, "keys+paste") == [("type", "caf"), ("paste", "é—"), ("type", "x")]
+    assert li.plan("Hi é\b\nx", can, "paste") == [("paste", "Hi é"), ("type", "\b\n"), ("paste", "x")]
+    assert li.plan("é", lambda ch: True, "keys") == [("type", "é")]  # xdotool can type anything itself
+
+
+class FakeSender:
+    def __init__(self, typeable=li.UinputSender.can_type):
+        self.did, self.can_type = [], typeable
+    def type(self, text): self.did.append(("type", text))
+    def combo(self, combo): self.did.append(("combo", combo))
+
+
+@pytest.fixture
+def linux_settings(monkeypatch):
+    for name in ("keys", "text", "paste_keys", "hotkey"):
+        monkeypatch.setattr(li.settings, name, getattr(li.Settings, name))
+    li.reset()
+    yield li.settings
+    li.reset()
+
+
+def test_typing_with_each_text_method(linux_settings, monkeypatch):
+    sender, clipboard = FakeSender(), []
+    monkeypatch.setitem(li._senders, "uinput", sender)
+
+    def fake_clipboard(action, text=None):
+        clipboard.append((action, text))
+        return "what I copied earlier" if action == "read" else None
+
+    real = li._Paster
+    monkeypatch.setattr(li, "_Paster", lambda s: real(s, clipboard=fake_clipboard, sleep=lambda t: None))
+
+    li.type_text("café")
+    assert sender.did == [("type", "caf"), ("combo", "ctrl+shift+u"), ("type", "e9 ")] and clipboard == []
+
+    sender.did.clear()
+    monkeypatch.setattr(li.settings, "text", "keys+paste")
+    li.type_text("café ok")
+    assert sender.did == [("type", "caf"), ("combo", "ctrl+v"), ("type", " ok")]
+    assert clipboard == [("read", None), ("copy", "é"), ("copy", "what I copied earlier")]  # clipboard put back
+
+    sender.did.clear()
+    clipboard.clear()
+    monkeypatch.setattr(li.settings, "text", "paste")
+    monkeypatch.setattr(li.settings, "paste_keys", "shift+insert")
+    li.type_text("Hello.\nBye")
+    assert sender.did == [("combo", "shift+insert"), ("type", "\n"), ("combo", "shift+insert")]
+    assert clipboard == [("read", None), ("copy", "Hello."), ("primary", "Hello."), ("copy", "Bye"),
+                         ("primary", "Bye"), ("copy", "what I copied earlier")]
+
+    sender.did.clear()
+    li.press_keys("ctrl+s")
+    assert sender.did == [("combo", "ctrl+s")]
+
+
+def test_portal_and_xdotool_senders():
+    class Keyboard:
+        calls = []
+        def send(self, calls): self.calls += calls
+
+    portal = li.PortalSender(Keyboard())
+    assert portal.can_type("a") and portal.can_type("~") and not portal.can_type("é") and not portal.can_type("—")
+    portal.type("A\n")
+    assert Keyboard.calls == [("sym", 65, 1), ("sym", 65, 0), ("code", 28, 1), ("code", 28, 0)]
+    Keyboard.calls.clear()
+    portal.combo("ctrl+v")
+    assert Keyboard.calls == [("code", 29, 1), ("code", 47, 1), ("code", 47, 0), ("code", 29, 0)]
+
+    ran = []
+    xdo = li.XdotoolSender(run=ran.append)
+    xdo.type("Hi é\b\nok")
+    xdo.combo("ctrl+shift+f5")
+    xdo.combo("win+left")
+    assert ran == [["type", "--clearmodifiers", "--delay", "1", "--", "Hi é"], ["key", "--clearmodifiers", "BackSpace"],
+                   ["key", "--clearmodifiers", "Return"], ["type", "--clearmodifiers", "--delay", "1", "--", "ok"],
+                   ["key", "--clearmodifiers", "ctrl+shift+F5"], ["key", "--clearmodifiers", "super+Left"]]
+
+
+@linux_only
+def test_toggle_command(tmp_path):
+    import time
+
+    actions, path = [], str(tmp_path / "dictation.sock")
+    assert not li.send_toggle(path)  # the app is not running
+    listener = li.CommandListener("hold", actions.append, path)
+    listener.start()
+    assert li.send_toggle(path) and li.send_toggle(path) and li.send_toggle(path)
+    deadline = time.monotonic() + 3
+    while len(actions) < 3 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    listener.stop()
+    assert actions == ["start", "stop", "start"]
+
+
+def test_linux_choices_are_saved_and_checked(tmp_path):
+    from dataclasses import replace
+
+    from dictation import config
+
+    cfg = replace(config.Config(), linux_keys="portal", linux_text="keys+paste", linux_hotkey="command")
+    config.save(cfg, tmp_path / "c.json")
+    assert config.load(tmp_path / "c.json").linux_keys == "portal"
+    li.configure(cfg, tmp_path)
+    assert (li.settings.keys, li.settings.text, li.settings.hotkey) == ("portal", "keys+paste", "command")
+    assert li.settings.token_file == tmp_path / "portal.token"
+    li.configure(config.Config(), tmp_path)
+    with pytest.raises(ValueError, match="linux_text"):
+        replace(config.Config(), linux_text="telepathy").validate()
+
+
+# -- GNOME's portals, against a stand-in desktop service on a private message bus --------
+@pytest.fixture
+def desktop_bus():
+    import shutil
+    import subprocess
+    import threading
+
+    jeepney = pytest.importorskip("jeepney")
+    if sys.platform != "linux" or not shutil.which("dbus-daemon"):
+        pytest.skip("needs dbus-daemon")
+    from jeepney import DBusAddress, HeaderFields, MessageType, message_bus, new_method_return, new_signal
+    from jeepney.io.blocking import Proxy, open_dbus_connection
+
+    daemon = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--print-address"], stdout=subprocess.PIPE)
+    address = daemon.stdout.readline().decode().strip()
+    conn = open_dbus_connection(bus=address)
+    Proxy(message_bus, conn).RequestName("org.freedesktop.portal.Desktop")
+    state = type("Desktop", (), {"address": address, "keys": [], "selected": {}, "bound": [], "versions": {
+        "org.freedesktop.portal.RemoteDesktop": 2, "org.freedesktop.portal.GlobalShortcuts": 1}, "decline": False,
+        "session": "/org/freedesktop/portal/desktop/session/test/1", "fail_keys": 0})()
+    stop = threading.Event()
+
+    def respond(message, results, code=0):
+        sender = message.header.fields[HeaderFields.sender][1:].replace(".", "_")
+        options = message.body[-1]
+        path = f"/org/freedesktop/portal/desktop/request/{sender}/{options['handle_token'][1]}"
+        conn.send(new_method_return(message, "o", (path,)))
+        conn.send(new_signal(DBusAddress(path, interface="org.freedesktop.portal.Request"), "Response",
+                             "ua{sv}", (code, results)))
+
+    def serve():
+        while not stop.is_set():
+            try:
+                message = conn.receive(timeout=0.1)
+            except TimeoutError:
+                continue
+            if message.header.message_type != MessageType.method_call:
+                continue
+            member = message.header.fields[HeaderFields.member]
+            if member == "Register":
+                conn.send(new_method_return(message))
+            elif member == "Get":
+                conn.send(new_method_return(message, "v", (("u", state.versions.get(message.body[0], 0)),)))
+            elif member == "CreateSession":
+                respond(message, {"session_handle": ("s", state.session)})
+            elif member == "SelectDevices":
+                state.selected = {k: v[1] for k, v in message.body[1].items()}
+                respond(message, {})
+            elif member == "Start":
+                respond(message, {"devices": ("u", 1), "restore_token": ("s", "remembered-approval")},
+                        code=1 if state.decline else 0)
+            elif member == "BindShortcuts":
+                state.bound = [(name, {k: v[1] for k, v in props.items()}) for name, props in message.body[1]]
+                respond(message, {})
+            elif member.startswith("NotifyKeyboard"):
+                state.keys.append((member[14:].lower(), message.body[2], message.body[3]))
+                conn.send(new_method_return(message))
+
+    def emit(member, session=None):
+        conn.send(new_signal(DBusAddress("/org/freedesktop/portal/desktop",
+                                         interface="org.freedesktop.portal.GlobalShortcuts"),
+                             member, "osta{sv}", (session or state.session, "dictate", 0, {})))
+
+    state.emit = emit
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    yield state
+    stop.set()
+    thread.join(2)
+    conn.close()
+    daemon.terminate()
+    daemon.wait(5)
+
+
+def test_gnome_keyboard_permission(desktop_bus, tmp_path):
+    from dictation import linux_portal as lp
+
+    assert lp.available("RemoteDesktop", desktop_bus.address) == 2
+    assert lp.available("Wallpaper", desktop_bus.address) == 0
+    token = tmp_path / "portal.token"
+    keyboard = lp.RemoteKeyboard(token, bus=desktop_bus.address, prompt_wait=5)
+    sender = li.PortalSender(keyboard)
+    sender.type("Hi\n")
+    assert desktop_bus.keys == [("keysym", 72, 1), ("keysym", 72, 0), ("keysym", 105, 1), ("keysym", 105, 0),
+                                ("keycode", 28, 1), ("keycode", 28, 0)]
+    assert desktop_bus.selected["types"] == 1 and desktop_bus.selected["persist_mode"] == 2
+    assert "restore_token" not in desktop_bus.selected and token.read_text() == "remembered-approval"
+    sender.combo("ctrl+v")
+    assert desktop_bus.keys[-4:] == [("keycode", 29, 1), ("keycode", 47, 1), ("keycode", 47, 0), ("keycode", 29, 0)]
+    keyboard.close()
+
+    again = lp.RemoteKeyboard(token, bus=desktop_bus.address, prompt_wait=5)
+    again.send([("sym", 97, 1), ("sym", 97, 0)])
+    assert desktop_bus.selected["restore_token"] == "remembered-approval"  # so GNOME need not ask again
+    again.close()
+
+    desktop_bus.decline = True
+    refused = lp.RemoteKeyboard(None, bus=desktop_bus.address, prompt_wait=5)
+    with pytest.raises(lp.PortalError, match="declined"):
+        refused.send([("sym", 97, 1)])
+
+
+def test_gnome_shortcut_hotkey(desktop_bus):
+    import time
+
+    from dictation import linux_portal as lp
+
+    def wait_for(actions, expected):
+        deadline = time.monotonic() + 3
+        while actions != expected and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert actions == expected
+
+    actions = []
+    listener = lp.ShortcutListener("ctrl+shift+space", "hold", actions.append, bus=desktop_bus.address, prompt_wait=5)
+    assert desktop_bus.bound == [("dictate", {"description": "Start or stop dictation",
+                                              "preferred_trigger": "CTRL+SHIFT+space"})]
+    listener.start()
+    desktop_bus.emit("Activated")
+    desktop_bus.emit("Deactivated")
+    desktop_bus.emit("Activated", session="/org/freedesktop/portal/desktop/session/other/9")  # someone else's
+    wait_for(actions, ["start", "stop"])
+    listener.stop()
+
+    actions = []
+    listener = lp.ShortcutListener("f9", "continuous", actions.append, bus=desktop_bus.address, prompt_wait=5)
+    listener.start()
+    for member in ("Activated", "Deactivated", "Activated", "Deactivated"):
+        desktop_bus.emit(member)
+    wait_for(actions, ["start", "stop"])  # each press flips; releases are ignored
+    listener.stop()
+
+    desktop_bus.versions["org.freedesktop.portal.GlobalShortcuts"] = 0
+    with pytest.raises(lp.PortalError, match="recent GNOME"):
+        lp.ShortcutListener("f9", "hold", actions.append, bus=desktop_bus.address)
+
+
+def test_trigger_names():
+    from dictation import linux_portal as lp
+
+    assert lp.trigger("ctrl+shift+space") == "CTRL+SHIFT+space" and lp.trigger("f9") == "F9"
+    assert lp.trigger("win+alt+a") == "ALT+LOGO+a" and lp.trigger("pause") == "Pause"
+    assert lp.keysym("a") == 0x61 and lp.keysym("é") == 0xE9 and lp.keysym("—") == 0x01002014
+
+
+# -- the Troubleshooting tab -------------------------------------------------------------
+def test_troubleshooting_tab(monkeypatch):
+    import os
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6.QtWidgets")
+    from PySide6.QtWidgets import QApplication, QTabWidget
+
+    from dictation import config, diagnose, settings
+
+    app = QApplication.instance() or QApplication([])
+    dialog = settings.SettingsDialog(config.Config(), microphones=lambda: [])
+    tabs = dialog.findChild(QTabWidget)
+    assert tabs.tabText(tabs.count() - 1) == "Troubleshooting"
+    dialog.linux_keys.setCurrentIndex(dialog.linux_keys.findData("portal"))
+    dialog.linux_text.setCurrentIndex(dialog.linux_text.findData("keys+paste"))
+    dialog.linux_paste_keys.setCurrentIndex(dialog.linux_paste_keys.findData("shift+insert"))
+    dialog.linux_hotkey.setCurrentIndex(dialog.linux_hotkey.findData("command"))
+    cfg = dialog.new_config()
+    assert (cfg.linux_keys, cfg.linux_text, cfg.linux_paste_keys, cfg.linux_hotkey) == (
+        "portal", "keys+paste", "shift+insert", "command")
+
+    seen = []
+    monkeypatch.setattr(diagnose, "run", lambda cfg: seen.append(cfg) or [
+        (diagnose.OK, "Microphone", "2 found"), (diagnose.FAIL, "Pasting", "Needs wl-clipboard")])
+    dialog._run_checks()
+    assert seen[0].linux_keys == "portal"  # the unsaved choices are what gets checked
+    assert dialog.check_results.toPlainText() == "OK    Microphone: 2 found\nFAIL  Pasting: Needs wl-clipboard"
+
+    typed = []
+    dialog._test_typing(typer=typed.append, delay_ms=0)
+    assert not dialog.test_typing_button.isEnabled()
+    app.processEvents()
+    assert typed == [dialog.TEST_SENTENCE] and dialog.test_typing_button.isEnabled()
+    assert "should read" in dialog.check_results.toPlainText()
+
+    def broken(text):
+        raise OSError("Cannot create a virtual keyboard")
+    dialog._test_typing(typer=broken, delay_ms=0)
+    app.processEvents()
+    assert "Typing failed: Cannot create a virtual keyboard" in dialog.check_results.toPlainText()
+
+
+@linux_only
+def test_checks_report_what_is_missing(monkeypatch):
+    from dataclasses import replace
+
+    from dictation import config, diagnose, linux_portal
+
+    monkeypatch.setattr(linux_portal, "available", lambda name, bus="SESSION": 0)
+    monkeypatch.setattr(diagnose, "_microphone", lambda: (diagnose.OK, "Microphone", "1 found"))
+    results = {title: (status, detail) for status, title, detail in diagnose.run(config.Config())}
+    assert results["Speech model"][0] == diagnose.INFO
+    assert results["Keys: GNOME permission"][0] == diagnose.INFO  # not chosen, so only a note
+    chosen = replace(config.Config(), linux_keys="portal", linux_hotkey="portal", linux_text="paste")
+    results = {title: (status, detail) for status, title, detail in diagnose.run(chosen)}
+    assert results["Keys: GNOME permission"][0] == diagnose.FAIL  # chosen and not available: a problem
+    assert results["Hotkey: GNOME shortcut"][0] == diagnose.FAIL
+    assert "FAIL  Keys: GNOME permission" in diagnose.as_text(diagnose.run(chosen))

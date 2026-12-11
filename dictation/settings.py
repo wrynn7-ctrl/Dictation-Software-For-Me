@@ -6,7 +6,7 @@ from dataclasses import replace
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout,
+    QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout,
     QHeaderView, QKeySequenceEdit, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QTableWidget,
     QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
@@ -223,6 +223,7 @@ class SettingsDialog(QDialog):
         else:
             self.server_on.setChecked(False)
         tabs.addTab(self._advanced_tab(), "Advanced")
+        tabs.addTab(self._troubleshooting_tab(), "Troubleshooting")
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.accept)
@@ -468,6 +469,118 @@ class SettingsDialog(QDialog):
         self.server_on.setChecked(False)
         self._show_server()
 
+    def _troubleshooting_tab(self) -> QWidget:
+        import sys
+
+        cfg = self.cfg
+        self.linux_keys = _combo([
+            ("Virtual keyboard (US layout)", "uinput"),
+            ("GNOME remote-control permission (any layout)", "portal"),
+            ("xdotool (X11 sessions only)", "xdotool")], cfg.linux_keys)
+        self.linux_text = _combo([
+            ("Typing each key", "keys"),
+            ("Typing, but pasting unusual characters", "keys+paste"),
+            ("Pasting everything", "paste")], cfg.linux_text)
+        self.linux_paste_keys = _combo([
+            ("Ctrl+V (most programs)", "ctrl+v"),
+            ("Ctrl+Shift+V (terminals)", "ctrl+shift+v"),
+            ("Shift+Insert (programs and terminals)", "shift+insert")], cfg.linux_paste_keys)
+        self.linux_hotkey = _combo([
+            ("Keyboard devices (works everywhere)", "devices"),
+            ("GNOME shortcut permission (recent GNOME)", "portal"),
+            ("A command: bind \"dictation --toggle\" to a key yourself", "command")], cfg.linux_hotkey)
+        self.linux_box = QGroupBox("How Dictation presses keys on Linux")
+        form = QFormLayout(self.linux_box)
+        form.addRow("Press keys using", self.linux_keys)
+        form.addRow("Enter text by", self.linux_text)
+        form.addRow("Paste with", self.linux_paste_keys)
+        form.addRow("Get the hotkey from", self.linux_hotkey)
+        hint = QLabel(
+            "If text does not appear or comes out wrong, try another combination, then press "
+            "\"Test typing\". Unusual characters are accents, curly quotes and long dashes. "
+            "Without pasting they are entered with Ctrl+Shift+U, which some programs do not support.")
+        hint.setWordWrap(True)
+        form.addRow(hint)
+        self.linux_box.setVisible(sys.platform == "linux")
+
+        self.check_button = QPushButton("Check this computer")
+        self.check_button.clicked.connect(self._run_checks)
+        self.test_typing_button = QPushButton("Test typing in 3 seconds")
+        self.test_typing_button.clicked.connect(self._test_typing)
+        copy = QPushButton("Copy results")
+        copy.clicked.connect(lambda: QApplication.clipboard().setText(self.check_results.toPlainText()))
+        row = QHBoxLayout()
+        row.addWidget(self.check_button)
+        row.addWidget(self.test_typing_button)
+        row.addWidget(copy)
+        row.addStretch()
+        self.check_results = QPlainTextEdit()
+        self.check_results.setReadOnly(True)
+        self.check_results.setPlaceholderText(
+            "\"Check this computer\" tests the microphone, the speech model or server, and the ways of "
+            "typing and reading the hotkey, using the choices above (saved or not).\n\n"
+            "\"Test typing\" types a sample sentence into whichever window you click in during the countdown.")
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.addWidget(self.linux_box)
+        layout.addLayout(row)
+        layout.addWidget(self.check_results)
+        return page
+
+    def _linux_choices(self) -> dict:
+        return {"linux_keys": self.linux_keys.currentData(), "linux_text": self.linux_text.currentData(),
+                "linux_paste_keys": self.linux_paste_keys.currentData(), "linux_hotkey": self.linux_hotkey.currentData()}
+
+    def _run_checks(self) -> None:
+        from . import diagnose
+
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            cfg = replace(self.cfg, server_enabled=self.server_on.isChecked(), **self._server, **self._linux_choices())
+            text = diagnose.as_text(diagnose.run(cfg))
+        except Exception as exc:  # a check itself broke: still show something useful
+            text = f"The checks could not finish: {exc!r}"
+        finally:
+            QApplication.restoreOverrideCursor()
+        self.check_results.setPlainText(text)
+
+    TEST_SENTENCE = "Dictation test: Hello, World! 123 (café, “quotes”, long—dash)\n"
+
+    def _test_typing(self, _checked=False, typer=None, delay_ms: int = 3000) -> None:
+        """Type a sample into whatever window has the keyboard after the countdown,
+        using the choices on this tab even if they are not saved yet."""
+        import sys
+
+        from PySide6.QtCore import QTimer
+
+        def go() -> None:
+            self.test_typing_button.setEnabled(True)
+            try:
+                if typer:
+                    typer(self.TEST_SENTENCE)
+                elif sys.platform == "linux":
+                    from . import linux_input
+
+                    linux_input.configure(replace(self.cfg, **self._linux_choices()))
+                    try:
+                        linux_input.type_text(self.TEST_SENTENCE)
+                    finally:
+                        linux_input.configure(self.cfg)  # back to the saved choices until Save is pressed
+                else:
+                    from .typer import type_text
+
+                    type_text(self.TEST_SENTENCE)
+                self.check_results.setPlainText(
+                    "Typed the test sentence. It should read:\n\n" + self.TEST_SENTENCE.strip() +
+                    "\n\nIf it is missing or different, choose another method above and test again.")
+            except Exception as exc:
+                self.check_results.setPlainText(f"Typing failed: {exc}")
+
+        self.test_typing_button.setEnabled(False)
+        self.check_results.setPlainText("Click in the window to type into… typing in 3 seconds.")
+        QTimer.singleShot(delay_ms, go)
+
     # -- result -------------------------------------------------------------------
     def new_config(self) -> Config:
         """Build settings from the window; raises ValueError with a message for the user."""
@@ -526,6 +639,7 @@ class SettingsDialog(QDialog):
             model=value(self.model), device=self.device.currentData(),
             compute_type=value(self.compute_type), language=self.language.text().strip(),
         )
+        cfg = replace(cfg, **self._linux_choices())
         if self.server_on.isChecked() and not self._server["server_device_id"]:
             raise ValueError("Sign this device in on the Server tab first, or untick the box there.")
         if self._server["server_device_id"] != self.cfg.server_device_id:

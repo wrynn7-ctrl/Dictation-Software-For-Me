@@ -46,6 +46,12 @@ class Config:
     input_device: str | int | None = None  # None = Windows default microphone
     keep_mic_open: bool = True  # avoids clipping the first word
     beep: bool = True
+    # Linux only (Settings > Troubleshooting): how keys are pressed, how text is
+    # entered, the paste key, and where the hotkey comes from.
+    linux_keys: str = "uinput"  # "uinput", "portal" or "xdotool"
+    linux_text: str = "keys"  # "keys", "keys+paste" or "paste"
+    linux_paste_keys: str = "ctrl+v"  # or "ctrl+shift+v", "shift+insert"
+    linux_hotkey: str = "devices"  # "devices", "portal" or "command"
     # Dictation server: when on, speech is sent to it instead of this computer's GPU.
     server_enabled: bool = False
     server_url: str = ""
@@ -60,6 +66,12 @@ class Config:
             raise ValueError(f"mode must be one of {', '.join(MODES)}, not {self.mode!r}")
         if not 0.2 <= self.pause_seconds <= 5:
             raise ValueError("pause_seconds must be between 0.2 and 5")
+        for name, allowed in (("linux_keys", ("uinput", "portal", "xdotool")),
+                              ("linux_text", ("keys", "keys+paste", "paste")),
+                              ("linux_paste_keys", ("ctrl+v", "ctrl+shift+v", "shift+insert")),
+                              ("linux_hotkey", ("devices", "portal", "command"))):
+            if getattr(self, name) not in allowed:
+                raise ValueError(f"{name} must be one of {', '.join(allowed)}, not {getattr(self, name)!r}")
         if self.punctuation not in ("auto", "spoken", "both"):
             raise ValueError(f'punctuation must be "auto", "spoken" or "both", not {self.punctuation!r}')
 

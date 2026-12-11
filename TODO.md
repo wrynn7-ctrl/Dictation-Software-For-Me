@@ -87,6 +87,9 @@ Add to it whenever something is decided.
   read from the keyboard devices and text is typed by a virtual keyboard. That
   needs the account to be in the `input` group, which also lets any program
   you run read your keystrokes: the usual trade-off for this kind of tool.
+- **Linux input methods are settings, not one fixed choice**, because which
+  one works depends on the Ubuntu version and the program being typed into.
+  The virtual keyboard stays the default.
 - **Installer**: built with PyInstaller and Inno Setup, installed to Program
   Files so changing the program needs administrator approval. Settings and
   macros stay in your user folder, so reinstalling or updating keeps them.
@@ -190,7 +193,16 @@ For Ubuntu with GNOME on Wayland, using the dictation server for speech.
 - [x] Sign in to the server from the terminal before first start (`--sign-in`)
 - [x] One-time setup script for the app (`linux/setup.sh`)
 - [x] Linux server: setup script, runs as a service at boot (`linux/setup-server.sh`)
+- [x] Other ways to type, chosen in Settings > Troubleshooting: GNOME's
+      remote-control permission, clipboard paste, xdotool (X11)
+- [x] Other ways to get the hotkey: GNOME's shortcut permission, or a command
+      (`--toggle`) bound to a key in GNOME's own settings
+- [x] Troubleshooting tab: "Check this computer" and "Test typing" (both systems)
 - [ ] First real run of the app on Ubuntu
+- [ ] Try each typing and hotkey method on real GNOME; the GNOME-permission
+      ones were only tested against a stand-in desktop service
+- [ ] Typing as an input method (like a language keyboard): not built; it
+      needs system packages and cannot press key combinations for macros
 - [ ] First real run of the server on Linux with an NVIDIA card
 - [ ] Keyboard layouts other than US for typing
 - [ ] The hotkey is also seen by the program you are in (it cannot be hidden
