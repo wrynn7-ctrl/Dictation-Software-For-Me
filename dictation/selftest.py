@@ -68,7 +68,19 @@ def _checks():
             raise RuntimeError(f"NVIDIA libraries missing: found {found} in {[str(d) for d in dirs]}")
         return f"{len(found)} of {len(_PRELOAD)} NVIDIA libraries present"
 
-    return [("Windows and tray", qt), ("Speech engine", speech), ("Pause detector", pause_detector),
+    def edition_check():
+        import importlib.util
+
+        from . import edition
+
+        has_server_code = importlib.util.find_spec("dictation.remote") is not None
+        if getattr(sys, "frozen", False) and has_server_code != edition.NETWORKED:
+            raise RuntimeError(f"{edition.NAME} edition, but server support present = {has_server_code}")
+        if edition.NETWORKED:
+            from . import remote  # noqa: F401
+        return f"{edition.NAME}; server support {'included' if has_server_code else 'not included'}"
+
+    return [("Edition", edition_check), ("Windows and tray", qt), ("Speech engine", speech), ("Pause detector", pause_detector),
             ("Audio", audio), ("Hotkey", hotkey), ("Macro signing", signing), ("GPU libraries", gpu_libraries)]
 
 

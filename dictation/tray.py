@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
 from . import config as config_mod
 from . import controller as ctl
+from . import edition
 from . import startup
 from . import winfocus
 from .config import Config
@@ -214,7 +215,7 @@ class Tray(QObject):
         self.cfg = cfg
         self.mode_actions[cfg.mode].setChecked(True)
         self.controller.apply_config(cfg)
-        if cfg.server_enabled:
+        if cfg.server_enabled and edition.NETWORKED:
             from . import remote
 
             if (cfg.server_device_id, cfg.server_enabled) != (old.server_device_id, old.server_enabled):
@@ -231,7 +232,7 @@ class Tray(QObject):
     def sync(self, cfg: Config, push: bool = False) -> None:
         """Fetch the shared settings if the server's are newer; send ours if asked
         or if the server has none yet. Runs off the main thread; failures are logged."""
-        if not cfg.server_enabled:
+        if not (cfg.server_enabled and edition.NETWORKED):
             return
         from . import remote
 
@@ -303,7 +304,7 @@ class Tray(QObject):
         reserved = {alt: "a voice command" for p in self.cfg.voice_commands.values() for alt in alternatives(p)}
         reserved.update({alt: "a shortcut" for p in self.cfg.shortcuts for alt in alternatives(p)})
         client_factory = None
-        if self.cfg.server_enabled:
+        if self.cfg.server_enabled and edition.NETWORKED:
             from . import remote
 
             cfg = self.cfg

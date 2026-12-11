@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 
-from . import hotkey
+from . import edition, hotkey
 from .audio import list_microphones
 from .config import Config
 
@@ -216,7 +216,12 @@ class SettingsDialog(QDialog):
         tabs.addTab(self._voice_tab(), "Voice commands")
         tabs.addTab(self._shortcuts_tab(), "Shortcuts")
         tabs.addTab(self._vocabulary_tab(), "Vocabulary")
-        tabs.addTab(self._server_tab(), "Server")
+        # Always built (and kept), so saving works the same in both editions.
+        server_tab = self._server_page = self._server_tab()
+        if edition.NETWORKED:
+            tabs.addTab(server_tab, "Server")
+        else:
+            self.server_on.setChecked(False)
         tabs.addTab(self._advanced_tab(), "Advanced")
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)

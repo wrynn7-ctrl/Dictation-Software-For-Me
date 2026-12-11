@@ -25,6 +25,18 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - edition: standalone
+            folder: Dictation
+            setup: DictationSetup
+            flag: ""
+          - edition: networked
+            folder: DictationNetworked
+            setup: DictationNetworkedSetup
+            flag: "/DNetworked"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,7 +45,7 @@ jobs:
         id: changed
         shell: bash
         run: |
-          if git diff --name-only HEAD~1 HEAD | grep -Eq '^(packaging/|requirements\.txt|build\.bat|Dictation\.pyw|dictation/selftest\.py|\.github/workflows/)'; then
+          if git diff --name-only HEAD~1 HEAD | grep -Eq '^(packaging/|requirements\.txt|build\.bat|Dictation\.pyw|dictation/selftest\.py|dictation/edition\.py|\.github/workflows/)'; then
             echo "build=yes" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-python@v5
@@ -46,20 +58,23 @@ jobs:
       - name: Build the app
         if: steps.changed.outputs.build == 'yes'
         run: pyinstaller packaging/dictation.spec --noconfirm
+        env:
+          DICTATION_EDITION: ${{ matrix.edition }}
       - name: Self-test the built app
         if: steps.changed.outputs.build == 'yes'
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath dist\Dictation\Dictation.exe -ArgumentList '--self-test', "$PWD\dist\self-test.txt" -Wait -PassThru
+          $p = Start-Process -FilePath dist\${{ matrix.folder }}\Dictation.exe -ArgumentList '--self-test', "$PWD\dist\self-test.txt" -Wait -PassThru
           Get-Content dist\self-test.txt
           if ($p.ExitCode -ne 0) { exit 1 }
+          if (-not (Select-String -Path dist\self-test.txt -Pattern "Edition: ${{ matrix.edition }};" -Quiet)) { "Wrong edition was built"; exit 1 }
       - name: Build the installer
         if: steps.changed.outputs.build == 'yes'
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
-          & $iscc /Q packaging\installer.iss
+          & $iscc /Q ${{ matrix.flag }} packaging\installer.iss
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          "{0:N0} MB installer" -f ((Get-Item dist\DictationSetup.exe).Length / 1MB)
-          "{0:N0} MB app folder" -f ((Get-ChildItem dist\Dictation -Recurse | Measure-Object Length -Sum).Sum / 1MB)
+          "{0:N0} MB installer" -f ((Get-Item dist\${{ matrix.setup }}.exe).Length / 1MB)
+          "{0:N0} MB app folder" -f ((Get-ChildItem dist\${{ matrix.folder }} -Recurse | Measure-Object Length -Sum).Sum / 1MB)

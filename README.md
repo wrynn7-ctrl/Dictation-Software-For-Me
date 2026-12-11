@@ -4,9 +4,14 @@ Local, private speech-to-text for Windows: hold a hotkey, speak, and the text is
 typed into whichever window is active. Transcription runs on your own GPU with
 [faster-whisper](https://github.com/SYSTRAN/faster-whisper); no audio leaves the PC.
 
-**Status: milestone 8.** The app can also send speech to a
-[dictation server](#dictation-server) on another machine in your home instead
-of using this PC's GPU. See [TODO.md](TODO.md) for what is planned.
+**Status: milestone 8.** There are two editions, built from the same code:
+
+- **One-computer edition**: everything happens on this PC. It contains no
+  server or network features at all.
+- **Networked edition**: the same app, plus the option to send speech to a
+  [dictation server](#dictation-server) on another machine in your home.
+
+See [Installer](#installer) for building each, and [TODO.md](TODO.md) for what is planned.
 
 ## Setup (Windows, NVIDIA GPU)
 
@@ -238,10 +243,17 @@ and after a new paragraph.
 To turn the project into an ordinary installed program:
 
 1. Install [Inno Setup 6](https://jrsoftware.org/isdl.php) (free), once.
-2. Double-click `build.bat` in the project folder. It takes several minutes
-   and ends with `dist\DictationSetup.exe` (over 1 GB, because it carries the
-   NVIDIA GPU libraries).
-3. Exit the running copy from the tray, then run `DictationSetup.exe`.
+2. Build the edition you want (each takes several minutes and is over 1 GB,
+   because it carries the NVIDIA GPU libraries):
+   - One-computer edition: double-click `build.bat`. Result: `dist\DictationSetup.exe`
+   - Networked edition: in a command window in the project folder, run
+     `build.bat networked`. Result: `dist\DictationNetworkedSetup.exe`
+3. Exit the running copy from the tray, then run the installer.
+
+Both editions install to the same place and use the same settings, so
+installing one replaces the other and nothing is lost. If you go from
+networked back to one-computer, the app simply uses this PC's own model again.
+Running from the project folder (`Dictation.bat`) gives the networked edition.
 
 The program goes into `C:\Program Files\Dictation` with a Start-menu entry
 and an uninstaller. Your settings, shortcuts and macros are kept where they
@@ -287,7 +299,7 @@ allow it on private networks. The server listens on port 8765.
 
 ### On each device
 
-Tray icon > Settings > Server > **Sign in this device…** Enter the server's
+Install the **networked edition** (`build.bat networked`). Then: tray icon > Settings > Server > **Sign in this device…** Enter the server's
 address (for example `192.168.1.50`), your user name and password. The app
 shows the server's security code: check it matches what the server printed,
 then Save.

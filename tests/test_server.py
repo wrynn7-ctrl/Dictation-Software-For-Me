@@ -359,3 +359,45 @@ def test_command_line(tmp_path, monkeypatch, capsys):
     assert cli.main(data + ["revoke", device_id]) == 0
     cli.main(data + ["devices"])
     assert "REVOKED" in capsys.readouterr().out
+
+
+def test_standalone_edition_has_no_server_features(app, server, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QTabWidget
+
+    from test_tray import FakeController
+
+    from dictation import edition, macros_ui, settings, tray
+    from dictation.engine import FasterWhisperEngine
+
+    client, device_id = sign_in(server)
+    signed_in = replace(config.Config(), server_enabled=True, server_url=server.url, server_user="wren",
+                        server_fingerprint=server.fingerprint, server_device_id=device_id,
+                        server_key_file=str(server.folder / "device.key"), shortcuts={"sig": "Kind regards"})
+    path = tmp_path / "config.json"
+    config.save(signed_in, path)
+    tabs = lambda d: [d.findChild(QTabWidget).tabText(i) for i in range(d.findChild(QTabWidget).count())]  # noqa: E731
+    assert "Server" in tabs(settings.SettingsDialog(signed_in, microphones=lambda: []))
+
+    monkeypatch.setattr(edition, "NETWORKED", False)
+    cfg = config.load(path)
+    assert not cfg.server_enabled and cfg.shortcuts == {"sig": "Kind regards"}  # settings from the other edition still load
+    dialog = settings.SettingsDialog(signed_in, microphones=lambda: [])
+    assert "Server" not in tabs(dialog) and not dialog.new_config().server_enabled
+
+    made = []
+    monkeypatch.setattr(FasterWhisperEngine, "__init__", lambda self, cfg: made.append(cfg))
+    ctl._default_engine(signed_in)  # even a hand-edited settings file cannot switch the server on
+    assert made == [signed_in]
+
+    t = tray.Tray.__new__(tray.Tray)
+    t._in_background = lambda work: work()
+    t.__init__(signed_in, path, None, controller_factory=FakeController)
+    t.apply_settings(replace(signed_in, vocabulary=["EMDR"]))
+    assert server.store.settings(1) == (0, {})  # nothing was sent to the server
+    seen = []
+    monkeypatch.setattr(macros_ui, "MacrosDialog", lambda *a, **k: seen.append(k) or (_ for _ in ()).throw(RuntimeError))
+    with pytest.raises(RuntimeError):
+        t.open_macros()
+    assert seen == [{"client_factory": None}]
+    t.macros_dialog = None
+    t.exit()

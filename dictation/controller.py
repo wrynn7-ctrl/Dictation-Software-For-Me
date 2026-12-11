@@ -27,7 +27,9 @@ LOADING, OFF, READY, RECORDING, TRANSCRIBING, SLEEPING, ERROR = (
 
 
 def _default_engine(cfg: Config):
-    if cfg.server_enabled:
+    from . import edition
+
+    if cfg.server_enabled and edition.NETWORKED:
         from .remote import RemoteEngine
 
         return RemoteEngine(cfg)

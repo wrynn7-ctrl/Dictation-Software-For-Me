@@ -1,6 +1,6 @@
 # PyInstaller recipe for the Windows app. Build with build.bat, or:
 #   pyinstaller packaging/dictation.spec --noconfirm
-# Produces dist/Dictation/Dictation.exe plus its libraries.
+# Produces dist/Dictation/Dictation.exe (or dist/DictationNetworked/Dictation.exe) plus its libraries.
 import glob
 import os
 import site
@@ -8,6 +8,10 @@ import site
 from PyInstaller.utils.hooks import collect_all
 
 root = os.path.abspath(os.path.join(SPECPATH, ".."))
+# Two editions from the same code: "standalone" (default) leaves out all server
+# support; set DICTATION_EDITION=networked for the one that can use a server.
+networked = os.environ.get("DICTATION_EDITION", "standalone").lower() == "networked"
+folder = "DictationNetworked" if networked else "Dictation"
 datas, binaries, hiddenimports = [], [], ["pynput.keyboard._win32", "pynput.mouse._win32"]
 
 # Packages that load data files or libraries in ways PyInstaller cannot see.
@@ -30,7 +34,7 @@ a = Analysis(
     datas=datas,
     binaries=binaries,
     hiddenimports=hiddenimports,
-    excludes=["tkinter", "matplotlib", "pytest"],
+    excludes=["tkinter", "matplotlib", "pytest", "dictation_server"] + ([] if networked else ["dictation.remote"]),
 )
 pyz = PYZ(a.pure)
 exe = EXE(
@@ -40,4 +44,4 @@ exe = EXE(
     console=False,  # no console window; output goes to the log file
     icon=os.path.join(root, "packaging", "dictation.ico"),
 )
-COLLECT(exe, a.binaries, a.datas, name="Dictation")
+COLLECT(exe, a.binaries, a.datas, name=folder)

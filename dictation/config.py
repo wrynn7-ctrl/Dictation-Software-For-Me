@@ -80,6 +80,10 @@ def load(path: Path | None = None) -> Config:
     known = {f.name for f in fields(Config)}
     cfg = Config(**{k: v for k, v in data.items() if k in known})
     cfg.validate()
+    from . import edition
+
+    if not edition.NETWORKED:
+        cfg.server_enabled = False  # this edition has no server support
     # Voice commands added by a newer version get their default phrase.
     cfg.voice_commands = {**DEFAULT_VOICE_COMMANDS, **cfg.voice_commands}
     if known - data.keys() or cfg.voice_commands != data.get("voice_commands"):  # settings added by a newer version: show them in the file

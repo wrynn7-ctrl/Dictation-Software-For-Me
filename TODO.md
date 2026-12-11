@@ -79,6 +79,9 @@ Add to it whenever something is decided.
   combinations. Known limit: typed text plus Enter would run as a command if a
   command window happened to be in focus.
 
+- **Two editions, one codebase** (not two copies of the project): a
+  one-computer edition with no server code in it, and a networked edition.
+  Fixes and features reach both. They share an install location and settings.
 - **Installer**: built with PyInstaller and Inno Setup, installed to Program
   Files so changing the program needs administrator approval. Settings and
   macros stay in your user folder, so reinstalling or updating keeps them.
@@ -165,7 +168,8 @@ is asked for only when adding or editing macros, never to start or dictate.
 - [x] Installer script: installs to Program Files, Start-menu entry, uninstaller
 - [x] Self-test of a finished build (`Dictation.exe --self-test report.txt`)
 - [x] "Start with Windows" points at the installed program
-- [ ] First successful build and install on your PC
+- [x] First successful build and install on your PC
+- [x] Two installers: one-computer (`build.bat`) and networked (`build.bat networked`)
 - [x] Automatic check on GitHub's Windows machines: unit tests on every push,
       full build when the packaging changes (uses GitHub Actions minutes)
 - [ ] The speech model is still downloaded on first run (about 1.6 GB); it
