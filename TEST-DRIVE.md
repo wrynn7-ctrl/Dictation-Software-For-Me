@@ -9,7 +9,7 @@ into the report.
 Already confirmed by you: the Windows installer installs and the app runs;
 sleep, wake and stop listening; shortcut expansion; "correct that"; the
 command word and the literal word; macros; the 0.5 second pause; and "both"
-punctuation. Those boxes are ticked below.
+punctuation; and all of part 2. Those boxes are ticked below.
 
 Rough time: part 1 takes ten minutes, parts 2 and 3 about half an hour
 together, parts 4 and 5 an evening each.
@@ -32,22 +32,22 @@ together, parts 4 and 5 an evening each.
 
 Open Notepad and keep the cursor in it.
 
-- [ ] **Hold to talk.** Hold Ctrl+Shift+Space, say a sentence, release. The
+- [x] **Hold to talk.** Hold Ctrl+Shift+Space, say a sentence, release. The
       text appears, capitalised and punctuated.
-- [ ] **Press to start, press again.** Switch mode in the tray menu and repeat.
-- [ ] **Continuous, default pause.** Switch to Continuous, press the hotkey
+- [x] **Press to start, press again.** Switch mode in the tray menu and repeat.
+- [x] **Continuous, default pause.** Switch to Continuous, press the hotkey
       once, and speak three sentences with natural pauses. Each is typed when
       you pause.
 - [x] **Continuous, 0.5 second pause.** Set the pause to 0.5 on the General
       tab. Does it feel quicker without chopping sentences in two?
-- [ ] **"Scratch that"** deletes the last phrase; said again, the one before.
+- [x] **"Scratch that"** deletes the last phrase; said again, the one before.
 - [x] **"Go to sleep"** (icon turns blue, nothing typed), then **"wake up"**.
 - [x] **"Stop listening"** closes the microphone; the hotkey resumes.
 - [x] **Command word.** Voice commands tab: tick "Only obey commands that
       start with", use "computer". Plain "scratch that" should now be typed
       as words; "computer scratch that" should delete. Untick afterwards if
       you prefer it off.
-- [ ] **Turning it off.** Left-click the tray icon: it goes grey and the
+- [x] **Turning it off.** Left-click the tray icon: it goes grey and the
       hotkey does nothing. Click again to turn it back on.
 
 ## 3. Words, shortcuts and punctuation (15 minutes)

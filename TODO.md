@@ -138,7 +138,8 @@ Add to it whenever something is decided.
 - [x] "Scratch that" to delete the last phrase
 - [x] Sleep and wake by voice ("go to sleep" / "wake up"); "stop listening" closes the microphone
 - [x] Voice command phrases editable in the settings window
-- [x] Confirmed on the real PC: sleep, wake, stop listening, the 0.5 s pause
+- [x] Confirmed on the real PC: all three hotkey modes, "scratch that", sleep,
+      wake, stop listening, the 0.5 s pause, turning dictation off from the tray
 
 ## Milestone 4: vocabulary, corrections and shortcut phrases (built; needs checking on Windows)
 
