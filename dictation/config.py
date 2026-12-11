@@ -20,7 +20,8 @@ class Config:
     # "continuous" = press to start, types at every pause, press to stop
     mode: str = "hold"
     pause_seconds: float = 0.7  # continuous mode: quiet time that ends a phrase
-    model: str = "large-v3-turbo"
+    engine: str = "whisper"  # "whisper", "parakeet-v2" (English) or "parakeet-v3" (25 European languages)
+    model: str = "large-v3-turbo"  # which Whisper model; not used by Parakeet
     device: str = "cuda"  # "cuda" or "cpu"
     compute_type: str = "float16"
     language: str = "en"
@@ -74,6 +75,8 @@ class Config:
                               ("linux_hotkey", ("devices", "x11", "portal", "command"))):
             if getattr(self, name) not in allowed:
                 raise ValueError(f"{name} must be one of {', '.join(allowed)}, not {getattr(self, name)!r}")
+        if self.engine not in ("whisper", "parakeet-v2", "parakeet-v3"):
+            raise ValueError(f'engine must be "whisper", "parakeet-v2" or "parakeet-v3", not {self.engine!r}')
         if self.punctuation not in ("auto", "spoken", "both"):
             raise ValueError(f'punctuation must be "auto", "spoken" or "both", not {self.punctuation!r}')
 

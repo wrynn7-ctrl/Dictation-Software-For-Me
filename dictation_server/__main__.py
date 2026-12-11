@@ -25,11 +25,11 @@ def default_data() -> Path:
 class _ServerEngine:
     """The same speech engine the desktop app uses, taking options per request."""
 
-    def __init__(self, model: str, device: str, compute_type: str):
+    def __init__(self, model: str, device: str, compute_type: str, engine: str = "whisper"):
         from dictation.config import Config
-        from dictation.engine import FasterWhisperEngine
+        from dictation.engine import create
 
-        self._engine = FasterWhisperEngine(Config(model=model, device=device, compute_type=compute_type))
+        self._engine = create(Config(engine=engine, model=model, device=device, compute_type=compute_type))
         self.device = self._engine.device
 
     def transcribe(self, audio, language: str, punctuation: str, vocabulary: list[str]) -> str:
@@ -43,7 +43,9 @@ def main(argv: list[str] | None = None) -> int:
     serve = sub.add_parser("serve", help="run the server")
     serve.add_argument("--host", default="0.0.0.0", help="address to listen on (default: all)")
     serve.add_argument("--port", type=int, default=8765)
-    serve.add_argument("--model", default="large-v3-turbo")
+    serve.add_argument("--engine", default="whisper", choices=["whisper", "parakeet-v2", "parakeet-v3"],
+                       help="speech engine (parakeet-v2 is English only and fast without a GPU)")
+    serve.add_argument("--model", default="large-v3-turbo", help="Whisper model; not used by Parakeet")
     serve.add_argument("--device", default="cuda", choices=["cuda", "cpu"])
     serve.add_argument("--compute-type", default="float16", help="float16, float32, int8_float16 or int8")
     serve.add_argument("--no-tls", action="store_true",
@@ -95,8 +97,9 @@ def main(argv: list[str] | None = None) -> int:
 
     from .app import Service, make_server
 
-    print(f"Loading the speech model ({args.model} on {args.device})...")
-    engine = _ServerEngine(args.model, args.device, args.compute_type)
+    name = args.model if args.engine == "whisper" else args.engine
+    print(f"Loading the speech model ({name} on {args.device})...")
+    engine = _ServerEngine(args.model, args.device, args.compute_type, args.engine)
     service = Service(store, engine, __version__)
     if args.no_tls:
         httpd = make_server(service, "127.0.0.1", args.port)

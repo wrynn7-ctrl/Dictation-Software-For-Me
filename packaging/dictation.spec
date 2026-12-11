@@ -15,7 +15,7 @@ folder = "DictationNetworked" if networked else "Dictation"
 datas, binaries, hiddenimports = [], [], ["pynput.keyboard._win32", "pynput.mouse._win32"]
 
 # Packages that load data files or libraries in ways PyInstaller cannot see.
-for package in ("faster_whisper", "ctranslate2", "onnxruntime", "sounddevice", "tokenizers"):
+for package in ("faster_whisper", "ctranslate2", "onnxruntime", "onnx_asr", "sounddevice", "tokenizers"):
     d, b, h = collect_all(package)
     datas += d
     binaries += b

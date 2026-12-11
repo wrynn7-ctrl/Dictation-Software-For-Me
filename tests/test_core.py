@@ -537,3 +537,67 @@ def test_quotes_and_brackets_hug_the_right_word():
             'He said "hello there", and left', 'he said "hello there", and left')
         assert f.format("see open paren page two close paren").strip().lower() == "see (page two)"
     assert Formatter("both", DEFAULT_SPOKEN).format('He said, open quote, hello. Close quote.') == 'He said, "hello." '
+
+
+# -- choosing a speech engine --------------------------------------------------------------
+def test_parakeet_engine_and_engine_choice(monkeypatch):
+    import os
+    from dataclasses import replace
+
+    from dictation import engine
+
+    class Model:
+        heard = []
+        def recognize(self, audio, sample_rate): Model.heard.append(len(audio)); return "Hello there."
+
+    loaded = []
+
+    def load(name, quantization, providers):
+        loaded.append((name, quantization, providers))
+        return Model()
+
+    cfg = replace(config.Config(), engine="parakeet-v2", device="cpu")
+    spoken = [True]
+    parakeet = engine.ParakeetEngine(cfg, load=load, speech=lambda audio: spoken[0])
+    assert loaded == [("nemo-parakeet-tdt-0.6b-v2", "int8", ["CPUExecutionProvider"])] and parakeet.device == "cpu"
+    audio = np.zeros(16_000, dtype=np.float32)
+    assert parakeet.transcribe(audio, language="en", punctuation="auto", vocabulary=["EMDR"]) == "Hello there."
+    Model.heard.clear()
+    spoken[0] = False
+    assert parakeet.transcribe(audio) == "" and Model.heard == []  # nobody talking: the model is not asked
+    spoken[0] = True
+    assert parakeet.transcribe(audio[:2000]) == ""  # too short to be a word
+
+    made = []
+    monkeypatch.setattr(engine, "ParakeetEngine", lambda cfg: made.append(("parakeet", cfg.engine)))
+    monkeypatch.setattr(engine, "FasterWhisperEngine", lambda cfg: made.append(("whisper", cfg.model)))
+    engine.create(replace(cfg, engine="parakeet-v3"))
+    engine.create(config.Config())
+    assert made == [("parakeet", "parakeet-v3"), ("whisper", "large-v3-turbo")]
+    with pytest.raises(ValueError, match="engine must be"):
+        replace(config.Config(), engine="telepathy").validate()
+
+    frames = iter([0.1, 0.2, 0.9])
+    assert engine.contains_speech(np.zeros(512 * 3, dtype=np.float32), vad=lambda frame: next(frames))
+    assert not engine.contains_speech(np.zeros(512 * 3, dtype=np.float32), vad=lambda frame: 0.2)
+
+
+@pytest.mark.skipif(not __import__("os").environ.get("DICTATION_REAL_MODELS"),
+                    reason="downloads real speech models; set DICTATION_REAL_MODELS=1 and DICTATION_SAMPLE to a "
+                           "16 kHz .npy recording of the JFK 'ask not' line")
+@pytest.mark.parametrize("name", ["parakeet-v2", "parakeet-v3", "whisper"])
+def test_real_models_transcribe_speech(name):
+    import os
+    from dataclasses import replace
+
+    from dictation import engine
+    from dictation.text import Formatter
+
+    audio = np.load(os.environ["DICTATION_SAMPLE"]).astype(np.float32)
+    cfg = replace(config.Config(), engine=name, model="base.en", device="cpu", compute_type="int8")
+    model = engine.create(cfg)
+    text = model.transcribe(audio)
+    words = Formatter("spoken", {}, {}, {}).format(text).lower().split()
+    assert words[:5] == ["and", "so", "my", "fellow", "americans"] and words[-3:] == ["for", "your", "country"]
+    assert model.transcribe(np.zeros(32_000, dtype=np.float32)).strip() == ""  # silence gives nothing
+    assert model.transcribe(np.zeros(1_600, dtype=np.float32)).strip() == ""

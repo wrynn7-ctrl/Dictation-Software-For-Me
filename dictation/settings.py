@@ -16,7 +16,7 @@ from .audio import list_microphones
 from .config import Config
 
 DEFAULT_MIC = "Windows default"
-MODELS = ["large-v3-turbo", "large-v3", "medium", "small", "base"]
+MODELS = ["large-v3-turbo", "large-v3", "distil-large-v3.5", "medium", "small", "base"]
 COMPUTE_TYPES = ["float16", "int8_float16", "int8"]
 VOICE_ACTIONS = [  # (action, what it does)
     ("scratch", "Delete the last phrase typed"),
@@ -389,6 +389,10 @@ class SettingsDialog(QDialog):
 
     def _advanced_tab(self) -> QWidget:
         cfg = self.cfg
+        self.engine = _combo([
+            ("Whisper (best with an NVIDIA card; can be taught words)", "whisper"),
+            ("Parakeet, English (fast on any computer)", "parakeet-v2"),
+            ("Parakeet, 25 European languages (fast on any computer)", "parakeet-v3")], cfg.engine)
         self.model = _combo([(m, m) for m in MODELS], cfg.model, editable=True)
         self.device = _combo([("NVIDIA GPU", "cuda"), ("CPU (slow)", "cpu")], cfg.device)
         self.compute_type = _combo([(c, c) for c in COMPUTE_TYPES], cfg.compute_type, editable=True)
@@ -397,11 +401,18 @@ class SettingsDialog(QDialog):
 
         box = QGroupBox("Speech model")
         form = QFormLayout(box)
-        form.addRow("Model", self.model)
+        form.addRow("Engine", self.engine)
+        form.addRow("Whisper model", self.model)
         form.addRow("Run on", self.device)
         form.addRow("Precision", self.compute_type)
         form.addRow("Language code", self.language)
-        note = QLabel("Changing the model, device or precision reloads the model, which takes a few seconds. A new model is downloaded the first time it is used.")
+        note = QLabel(
+            "Changing the engine, model, device or precision reloads the model, which takes a few seconds. "
+            "A new model is downloaded the first time it is used (Whisper's default 1.6 GB, Parakeet 0.6 GB).\n\n"
+            "Parakeet is several times quicker than Whisper on a computer without an NVIDIA card, with "
+            "similar accuracy. It ignores the Whisper model, precision and language boxes, and it cannot use "
+            "the Vocabulary word list; pronunciation rules and corrections still work.\n\n"
+            "When a dictation server is in use, these settings only matter for the fallback.")
         note.setWordWrap(True)
 
         page = QWidget()
@@ -421,7 +432,8 @@ class SettingsDialog(QDialog):
         self.server_fallback.setToolTip(
             "For a computer with its own NVIDIA card. The model loads the first time it is needed "
             "(a few seconds; a 1.6 GB download if it has never been used here). "
-            "Leave unticked on a computer without one: it would be very slow.")
+            "On a computer without one, choose the Parakeet engine on the Advanced tab first, "
+            "or leave this unticked: Whisper would be very slow there.")
         self.server_status = QLabel()
         self.server_status.setWordWrap(True)
         self.sign_in_button = QPushButton("Sign in this device…")
@@ -644,7 +656,7 @@ class SettingsDialog(QDialog):
             shortcuts=shortcuts, replacements=replacements, vocabulary=vocabulary,
             command_prefix_enabled=self.prefix_on.isChecked(), command_prefix=prefix or self.cfg.command_prefix,
             literal_word_enabled=self.literal_on.isChecked(), literal_word=literal or self.cfg.literal_word,
-            model=value(self.model), device=self.device.currentData(),
+            engine=self.engine.currentData(), model=value(self.model), device=self.device.currentData(),
             compute_type=value(self.compute_type), language=self.language.text().strip(),
         )
         cfg = replace(cfg, **self._linux_choices())

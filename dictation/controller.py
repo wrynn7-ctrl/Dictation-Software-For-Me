@@ -33,9 +33,9 @@ def _default_engine(cfg: Config):
         from .remote import RemoteEngine
 
         return RemoteEngine(cfg)
-    from .engine import FasterWhisperEngine
+    from .engine import create
 
-    return FasterWhisperEngine(cfg)
+    return create(cfg)
 
 
 def _keys():
@@ -206,7 +206,7 @@ class Controller:
 
     def _apply_config(self, cfg: Config) -> None:
         old, was_off = self.cfg, self.state == OFF
-        engine = ("model", "device", "compute_type", "server_enabled", "server_url", "server_device_id")
+        engine = ("engine", "model", "device", "compute_type", "server_enabled", "server_url", "server_device_id")
         restart = ("hotkey", "mode", "input_device", "keep_mic_open", "linux_hotkey") + engine
         _configure_input(cfg)
         if self._engine is not None and all(getattr(old, f) == getattr(cfg, f) for f in restart):

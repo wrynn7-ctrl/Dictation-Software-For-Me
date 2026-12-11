@@ -26,6 +26,7 @@ def _checks():
     def speech():
         import ctranslate2
         import faster_whisper
+        import onnx_asr  # noqa: F401  (the Parakeet engine)
 
         return f"faster-whisper {faster_whisper.__version__}, ctranslate2 {ctranslate2.__version__}"
 

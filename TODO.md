@@ -99,6 +99,16 @@ Add to it whenever something is decided.
 - **Linux input methods are settings, not one fixed choice**, because which
   one works depends on the Ubuntu version and the program being typed into.
   The virtual keyboard stays the default.
+- **Speech engines** (checked December 2026, on real speech on a 4-core
+  processor with no graphics card, 11 seconds of audio): Whisper
+  large-v3-turbo 5.7 s; Parakeet 1.1 s with an identical transcript; Whisper
+  base 1.4 s. Whisper stays the default because it runs on your NVIDIA cards
+  and can be taught words. Parakeet was added as the choice for computers
+  without an NVIDIA card. Looked at and not added: Moonshine (fast, but it
+  cut one sentence into four with stray full stops); the leaderboard leaders
+  (Qwen3-ASR, Granite Speech, Nemotron), which are large language-model
+  systems too heavy for live dictation; Whisper through whisper.cpp for
+  AMD/Intel cards, which has no ready-made Windows package.
 - **Installer**: built with PyInstaller and Inno Setup, installed to Program
   Files so changing the program needs administrator approval. Settings and
   macros stay in your user folder, so reinstalling or updating keeps them.
@@ -229,7 +239,12 @@ For Ubuntu with GNOME on Wayland, using the dictation server for speech.
 ## Later / ideas
 
 - [ ] Transcribe audio files
-- [ ] Try the NVIDIA Parakeet model as an alternative engine
+- [x] NVIDIA Parakeet as an alternative engine (Settings > Advanced > Engine)
+- [ ] Parakeet on a graphics card: needs a different build of one library
+      (NVIDIA: `onnxruntime-gpu`; AMD/Intel on Windows: `onnxruntime-directml`),
+      which clashes with the one Whisper installs. Not set up or tested.
+- [ ] Teach Parakeet words (it has no equivalent of Whisper's word list yet)
+- [ ] Check how Parakeet writes spoken punctuation words ("comma", "full stop")
 
 ## Milestone 8: home server (built; needs checking on your machines)
 

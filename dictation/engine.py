@@ -128,3 +128,65 @@ class FasterWhisperEngine:
     def transcribe(self, audio: np.ndarray, language=None, punctuation=None, vocabulary=None) -> str:
         """The three options default to the settings; the server passes each device's own."""
         return self._run(audio, True, language, punctuation, vocabulary)
+
+
+PARAKEET_MODELS = {"parakeet-v2": "nemo-parakeet-tdt-0.6b-v2", "parakeet-v3": "nemo-parakeet-tdt-0.6b-v3"}
+ENGINES = ("whisper", *PARAKEET_MODELS)
+
+
+def contains_speech(audio: np.ndarray, vad=None, threshold: float = 0.5) -> bool:
+    """Whether anyone is talking in the audio, so a model is not asked to transcribe silence."""
+    from .vad import FRAME, SileroVad
+
+    vad = vad or SileroVad()
+    return any(vad(audio[start:start + FRAME]) >= threshold for start in range(0, len(audio) - FRAME + 1, FRAME))
+
+
+class ParakeetEngine:
+    """NVIDIA's Parakeet model, run without NVIDIA's toolkit. Quick even on a
+    processor alone, so it suits computers without an NVIDIA card. It cannot be
+    given a list of words to listen for; pronunciation rules still apply."""
+
+    def __init__(self, cfg: Config, load=None, speech=None):
+        self.cfg, self._vad = cfg, None
+        self._speech = speech or self._has_speech
+        providers, self.device = self._providers(cfg.device)
+        if load is None:
+            import onnx_asr
+
+            load = onnx_asr.load_model
+        # The compact ("int8") files are for processors; a GPU runs the full-size ones.
+        self.model = load(PARAKEET_MODELS[cfg.engine], quantization=None if self.device == "cuda" else "int8",
+                          providers=providers)
+        self.model.recognize(np.zeros(16_000, dtype=np.float32), sample_rate=16_000)  # warm up
+
+    def _has_speech(self, audio: np.ndarray) -> bool:
+        from .vad import SileroVad
+
+        if self._vad is None:
+            self._vad = SileroVad()
+        self._vad.reset()
+        return contains_speech(audio, self._vad)
+
+    @staticmethod
+    def _providers(wanted: str) -> tuple[list[str], str]:
+        import onnxruntime
+
+        available = onnxruntime.get_available_providers()
+        if wanted == "cuda":
+            for provider in ("CUDAExecutionProvider", "DmlExecutionProvider"):  # NVIDIA, or any Windows GPU
+                if provider in available:
+                    return [provider, "CPUExecutionProvider"], "cuda"
+        return ["CPUExecutionProvider"], "cpu"
+
+    def transcribe(self, audio: np.ndarray, language=None, punctuation=None, vocabulary=None) -> str:
+        if len(audio) < 4_000 or not self._speech(audio):
+            return ""  # otherwise a cough or a click comes back as "Mm."
+        return self.model.recognize(audio, sample_rate=16_000)
+
+
+def create(cfg: Config):
+    """The speech engine chosen in the settings."""
+    if cfg.engine in PARAKEET_MODELS:
+        return ParakeetEngine(cfg)
+    return FasterWhisperEngine(cfg)

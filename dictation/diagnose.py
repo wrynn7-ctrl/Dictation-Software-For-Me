@@ -37,7 +37,8 @@ def _speech(cfg) -> Result:
             return FAIL, "Dictation server", str(exc)
         slow = " (on its CPU, which is slow)" if info.get("runs_on") == "cpu" else ""
         return OK, "Dictation server", f"Reached {cfg.server_url} as {info.get('user')}{slow}"
-    return INFO, "Speech model", f"{cfg.model} on this computer ({'NVIDIA GPU' if cfg.device == 'cuda' else 'CPU'})"
+    name = cfg.model if cfg.engine == "whisper" else cfg.engine
+    return INFO, "Speech model", f"{name} on this computer ({'NVIDIA GPU' if cfg.device == 'cuda' else 'CPU'})"
 
 
 def _linux(cfg) -> list[Result]:

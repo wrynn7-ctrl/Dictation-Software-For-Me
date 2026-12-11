@@ -272,6 +272,37 @@ run the same check on an installed copy:
 "C:\Program Files\Dictation\Dictation.exe" --self-test "%TEMP%\dictation-check.txt"
 ```
 
+## Speech engines
+
+Chosen per computer in Settings > Advanced > **Engine**.
+
+| Engine | Best for | Notes |
+|---|---|---|
+| **Whisper** (default) | A computer with an NVIDIA card | Can be taught words (the Vocabulary list). Slow without an NVIDIA card. 1.6 GB download. |
+| **Parakeet, English** | A computer without an NVIDIA card | About five times quicker than Whisper on a processor alone, with similar accuracy. 0.6 GB download. |
+| **Parakeet, 25 European languages** | The same, for other languages | Detects the language itself. |
+
+Measured on an ordinary 4-core processor with no graphics card, an
+11-second recording took Whisper 5.7 seconds and Parakeet 1.1 seconds, with
+the same words.
+
+With Parakeet:
+
+- The **Vocabulary word list is not used**. Pronunciation rules ("heard as"
+  → "write as"), corrections, shortcuts, commands and macros all still work.
+- The Whisper model, precision and language boxes are ignored.
+- It runs on the processor. Using a graphics card with it is not set up yet.
+- It always punctuates by itself. The "spoken" punctuation setting still
+  strips that and obeys the words you say, but how reliably it hears words
+  such as "comma" has not been checked yet.
+
+A lighter Whisper model can also be typed into the Whisper model box, for
+example `distil-large-v3.5` or `small`.
+
+The server can use Parakeet too: `python -m dictation_server serve --engine parakeet-v2 --device cpu`.
+The engine also decides what the server fallback uses on each computer, so a
+PC without an NVIDIA card can fall back to Parakeet.
+
 ## Dictation server
 
 One PC with a good GPU can do the transcription for all your devices. The
@@ -333,7 +364,8 @@ computer's own speech model meanwhile"** on the Server tab. Then:
 - If the server answers but refuses this device (signed out there, or the
   clock is badly wrong), the error is shown and the local model is not used.
 
-Leave the box unticked on a computer without an NVIDIA card.
+On a computer without an NVIDIA card, either leave the box unticked or set
+its engine to Parakeet (Settings > Advanced), which is quick on a processor.
 
 ### Managing devices
 

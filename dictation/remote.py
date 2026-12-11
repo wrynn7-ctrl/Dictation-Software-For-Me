@@ -289,9 +289,9 @@ class RemoteEngine:
 
 
 def _local_engine(cfg: Config):
-    from .engine import FasterWhisperEngine
+    from .engine import create
 
-    return FasterWhisperEngine(cfg)
+    return create(cfg)
 
 
 def synced(cfg: Config) -> dict:

@@ -17,7 +17,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install pytest numpy PySide6-Essentials cryptography pynput sounddevice faster-whisper
+      - run: pip install pytest numpy PySide6-Essentials cryptography pynput sounddevice faster-whisper "onnx-asr[hub]"
       - run: python -m pytest -q
         env:
           QT_QPA_PLATFORM: offscreen
