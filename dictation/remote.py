@@ -24,6 +24,8 @@ import numpy as np
 from .config import Config
 
 DEFAULT_PORT = 8765
+CONNECT_TIMEOUT = 4.0
+RETRY_SERVER_AFTER = 60.0  # seconds on the local model before trying the server again
 # Settings that follow the user from device to device. The rest (hotkey,
 # microphone, mode…) belong to each device.
 SYNCED = (
@@ -70,8 +72,9 @@ def _connect(url: str, fingerprint: str, timeout: float, probing: bool = False) 
     parts = urlsplit(url)
     try:
         if parts.scheme == "http":
-            conn = http.client.HTTPConnection(parts.hostname, parts.port, timeout=timeout)
+            conn = http.client.HTTPConnection(parts.hostname, parts.port, timeout=min(timeout, CONNECT_TIMEOUT))
             conn.connect()
+            conn.sock.settimeout(timeout)
             return conn
         if fingerprint:
             ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
@@ -79,8 +82,11 @@ def _connect(url: str, fingerprint: str, timeout: float, probing: bool = False) 
             ctx.verify_mode = ssl.CERT_NONE  # checked against the remembered fingerprint just below
         else:
             ctx = ssl.create_default_context()
-        conn = http.client.HTTPSConnection(parts.hostname, parts.port, timeout=timeout, context=ctx)
+        # A short wait to connect, so a server that is switched off is noticed quickly;
+        # the full wait applies once connected (a long phrase can take a while).
+        conn = http.client.HTTPSConnection(parts.hostname, parts.port, timeout=min(timeout, CONNECT_TIMEOUT), context=ctx)
         conn.connect()
+        conn.sock.settimeout(timeout)
     except ssl.SSLCertVerificationError:
         if probing:
             raise
@@ -239,8 +245,12 @@ class Client:
 class RemoteEngine:
     """Looks like the local speech engine to the rest of the app."""
 
-    def __init__(self, cfg: Config, client: Client | None = None):
+    def __init__(self, cfg: Config, client: Client | None = None, local_factory=None, clock=time.monotonic):
         self.cfg = cfg
+        self.on_notice = print  # the controller points this at the tray's notifications
+        self._local_factory, self._clock = local_factory or _local_engine, clock
+        self._local = None  # this computer's own model, loaded the first time it is needed
+        self._local_until = 0.0  # while the clock is below this, do not bother the server
         self.device = cfg.device  # where it runs is the server's business
         self.client = client or Client.from_config(cfg)
         try:
@@ -254,7 +264,34 @@ class RemoteEngine:
 
     def transcribe(self, audio: np.ndarray) -> str:
         cfg = self.cfg
-        return self.client.transcribe(audio, cfg.language, cfg.punctuation, cfg.vocabulary)
+        on_local = self._local_until > 0
+        if not (on_local and self._clock() < self._local_until):
+            try:
+                text = self.client.transcribe(audio, cfg.language, cfg.punctuation, cfg.vocabulary)
+            except ServerError as exc:
+                # Only when the server cannot be reached or has broken down. If it answers
+                # and refuses (signed out, clock wrong), that needs attention, not hiding.
+                if not cfg.server_fallback or 0 < exc.status < 500:
+                    raise
+                if not on_local:
+                    self.on_notice("The dictation server cannot be reached. Using this computer's own "
+                                   "speech model until it is back.")
+                self._local_until = self._clock() + RETRY_SERVER_AFTER
+            else:
+                if on_local:
+                    self._local_until = 0.0
+                    self.on_notice("The dictation server is back; using it again.")
+                return text
+        if self._local is None:
+            self._local = self._local_factory(cfg)  # takes a few seconds the first time
+        self._local.cfg = cfg
+        return self._local.transcribe(audio)
+
+
+def _local_engine(cfg: Config):
+    from .engine import FasterWhisperEngine
+
+    return FasterWhisperEngine(cfg)
 
 
 def synced(cfg: Config) -> dict:

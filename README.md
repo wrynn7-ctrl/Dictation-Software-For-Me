@@ -319,6 +319,22 @@ From then on:
   **Server catalog…** imports one. An imported macro still needs Save and
   your macro passphrase on that device.
 
+### If the server is switched off
+
+By default dictation shows an error until the server is back. On a computer
+with its own NVIDIA card, tick **"If the server cannot be reached, use this
+computer's own speech model meanwhile"** on the Server tab. Then:
+
+- The first phrase after the server disappears waits a few seconds: up to
+  four to notice the server is gone, plus loading the local model (and a
+  one-off 1.6 GB download if that model has never been used on this computer).
+- A notification says the local model is in use. The server is tried again
+  about once a minute, and another notification says when it is back.
+- If the server answers but refuses this device (signed out there, or the
+  clock is badly wrong), the error is shown and the local model is not used.
+
+Leave the box unticked on a computer without an NVIDIA card.
+
 ### Managing devices
 
 ```bat

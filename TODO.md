@@ -66,6 +66,10 @@ Add to it whenever something is decided.
   machine cannot pose as the server. Behind Caddy with a real domain also works.
 - Shared settings: the newest saved copy wins. A device that edits while the
   server is unreachable has those edits replaced if another device saved since.
+- Falling back to the local model is off by default and set per device,
+  because on a computer without an NVIDIA card it would be very slow. It
+  applies only when the server cannot be reached, never when the server
+  answers and refuses (for example a signed-out device).
 - Device-only settings (never shared): hotkey, mode, microphone, pause length,
   model choice, macros.
 - The dedicated server will probably run Ubuntu, without a desktop at boot.
@@ -254,7 +258,8 @@ small interface app and connects to it.
 - [ ] Setup steps for a Linux server, once the server machine and its system are chosen
 - [ ] "Sign out" in the app should also sign the device out on the server
       (for now use `revoke` on the server)
-- [ ] If the server cannot be reached, offer to fall back to this computer's own model
+- [x] If the server cannot be reached, fall back to this computer's own model
+      (a tick box on the Server tab, off by default)
 
 ## Your additions
 

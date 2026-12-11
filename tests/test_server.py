@@ -401,3 +401,84 @@ def test_standalone_edition_has_no_server_features(app, server, tmp_path, monkey
     assert seen == [{"client_factory": None}]
     t.macros_dialog = None
     t.exit()
+
+
+def test_falls_back_to_this_computer_when_the_server_is_down(server):
+    client, device_id = sign_in(server)
+    cfg = replace(config.Config(), server_enabled=True, server_url=server.url, server_fallback=True,
+                  server_fingerprint=server.fingerprint, server_device_id=device_id,
+                  server_key_file=str(server.folder / "device.key"), vocabulary=["Lyza"])
+
+    class Local:
+        loaded = 0
+        def __init__(self, cfg): Local.loaded += 1; self.cfg = cfg
+        def transcribe(self, audio): return f" local {len(audio)} {self.cfg.vocabulary}"
+
+    now, notices = [1000.0], []
+    engine = remote.RemoteEngine(cfg, local_factory=Local, clock=lambda: now[0])
+    engine.on_notice = notices.append
+    audio = np.zeros(1600, dtype=np.float32)
+    assert engine.transcribe(audio) == " heard 1600 samples" and Local.loaded == 0  # server up: local never loaded
+
+    good_url = engine.client.url
+    engine.client.url = "https://127.0.0.1:9"  # the server goes away
+    engine.client.close()
+    assert engine.transcribe(audio) == " local 1600 ['Lyza']"
+    assert Local.loaded == 1 and len(notices) == 1 and "cannot be reached" in notices[0]
+    engine.cfg = replace(cfg, vocabulary=["EMDR"])  # a settings change reaches the local model too
+    assert engine.transcribe(audio) == " local 1600 ['EMDR']"
+    assert Local.loaded == 1 and len(notices) == 1  # loaded once, told once
+
+    engine.client.url = good_url  # the server returns, but it is not asked again for a minute
+    calls = len(server.engine.calls)
+    now[0] += 30
+    assert engine.transcribe(audio).startswith(" local") and len(server.engine.calls) == calls
+    now[0] += 31
+    assert engine.transcribe(audio) == " heard 1600 samples"
+    assert notices[-1] == "The dictation server is back; using it again." and len(notices) == 2
+
+    engine.client.url = "https://127.0.0.1:9"  # down again while still within…
+    engine.client.close()
+    now[0] += 61
+    assert engine.transcribe(audio).startswith(" local") and len(notices) == 3
+
+
+def test_no_fallback_when_off_or_when_the_server_refuses(server):
+    client, device_id = sign_in(server)
+    cfg = replace(config.Config(), server_enabled=True, server_url=server.url, server_fallback=True,
+                  server_fingerprint=server.fingerprint, server_device_id=device_id,
+                  server_key_file=str(server.folder / "device.key"))
+    local = lambda cfg: pytest.fail("the local model must not be used")  # noqa: E731
+    audio = np.zeros(1600, dtype=np.float32)
+
+    engine = remote.RemoteEngine(cfg, local_factory=local)
+    server.store.revoke(device_id)  # signed out on the server: the user needs to know, not be silently covered for
+    with pytest.raises(remote.ServerError, match="not signed in"):
+        engine.transcribe(audio)
+
+    client2, device2 = sign_in(server, "Other", "other.key")
+    off = replace(cfg, server_fallback=False, server_url="https://127.0.0.1:9", server_device_id=device2,
+                  server_key_file=str(server.folder / "other.key"))
+    engine = remote.RemoteEngine(off, local_factory=local)
+    with pytest.raises(remote.ServerError, match="Could not reach"):
+        engine.transcribe(audio)
+
+
+def test_fallback_setting_and_controller_notice(app, server):
+    from dictation import settings
+
+    dialog = settings.SettingsDialog(config.Config(), microphones=lambda: [])
+    assert not dialog.server_fallback.isChecked() and not dialog.new_config().server_fallback
+    dialog.server_fallback.setChecked(True)
+    assert dialog.new_config().server_fallback
+
+    class Engine:
+        on_notice = print
+        device = "cuda"
+
+    notices = []
+    controller = ctl.Controller(config.Config(), on_state=lambda s: None, on_notice=notices.append,
+                                engine_factory=lambda cfg: Engine(), recorder_factory=lambda cfg: None)
+    assert controller._load_engine()
+    controller._engine.on_notice("server gone")
+    assert notices == ["server gone"]

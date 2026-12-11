@@ -185,6 +185,8 @@ class Controller:
         self._engine = None
         try:
             self._engine = self._engine_factory(self.cfg)
+            if hasattr(self._engine, "on_notice"):
+                self._engine.on_notice = self._on_notice
         except Exception as exc:
             what = "Could not use the dictation server" if self.cfg.server_enabled else "Could not load the speech model"
             self._on_notice(f"{what}: {exc}")

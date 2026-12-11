@@ -59,6 +59,7 @@ class Config:
     server_fingerprint: str = ""  # the server's certificate, remembered at sign-in
     server_user: str = ""
     server_device_id: str = ""
+    server_fallback: bool = False  # server unreachable: use this computer's own model meanwhile
     server_key_file: str = ""  # this device's private key; set at sign-in
     settings_version: int = 0  # the server's copy of the shared settings last seen
 

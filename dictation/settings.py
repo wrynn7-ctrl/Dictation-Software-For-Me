@@ -416,6 +416,12 @@ class SettingsDialog(QDialog):
         self._server = {name: getattr(cfg, name) for name in SERVER_FIELDS}
         self.server_on = QCheckBox("Send speech to my dictation server instead of using this computer's GPU")
         self.server_on.setChecked(cfg.server_enabled)
+        self.server_fallback = QCheckBox("If the server cannot be reached, use this computer's own speech model meanwhile")
+        self.server_fallback.setChecked(cfg.server_fallback)
+        self.server_fallback.setToolTip(
+            "For a computer with its own NVIDIA card. The model loads the first time it is needed "
+            "(a few seconds; a 1.6 GB download if it has never been used here). "
+            "Leave unticked on a computer without one: it would be very slow.")
         self.server_status = QLabel()
         self.server_status.setWordWrap(True)
         self.sign_in_button = QPushButton("Sign in this device…")
@@ -437,6 +443,7 @@ class SettingsDialog(QDialog):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.addWidget(self.server_on)
+        layout.addWidget(self.server_fallback)
         layout.addWidget(self.server_status)
         layout.addLayout(row)
         layout.addSpacing(12)
@@ -645,7 +652,8 @@ class SettingsDialog(QDialog):
             raise ValueError("Sign this device in on the Server tab first, or untick the box there.")
         if self._server["server_device_id"] != self.cfg.server_device_id:
             cfg.settings_version = 0  # a different sign-in: fetch that account's shared settings afresh
-        cfg = replace(cfg, server_enabled=self.server_on.isChecked(), **self._server)
+        cfg = replace(cfg, server_enabled=self.server_on.isChecked(),
+                      server_fallback=self.server_fallback.isChecked(), **self._server)
         if not cfg.model or not cfg.compute_type:
             raise ValueError("The model and precision cannot be empty.")
         cfg.validate()
