@@ -9,17 +9,18 @@ into the report.
 Already confirmed by you: the Windows installer installs and the app runs;
 sleep, wake and stop listening; shortcut expansion; "correct that"; the
 command word and the literal word; macros; the 0.5 second pause; and "both"
-punctuation; and all of parts 2, 3 and 4. Those boxes are ticked below.
+punctuation; hardware detection and the speed test; and all of parts 2, 3
+and 4. Those boxes are ticked below.
 
 Rough time: part 1 takes ten minutes, parts 2 and 3 about half an hour
 together, parts 4 and 5 an evening each.
 
 ## 1. The 5080 PC: hardware and speed (10 minutes)
 
-- [ ] **Hardware detection.** Settings > Advanced > **Detect this computer's
+- [x] **Hardware detection.** Settings > Advanced > **Detect this computer's
       hardware**. It should name the RTX 5080 with 16 GB, suggest Whisper on
       the NVIDIA card, and say the boxes already match.
-- [ ] **Speed test.** In the project folder with `.venv` active, run
+- [x] **Speed test.** In the project folder with `.venv` active, run
       `python -m dictation --benchmark` and speak for 10 seconds after the
       beep. Paste me the report (also saved as `benchmark.txt` beside
       `config.json`). Whisper's row should say "ran on: graphics card".

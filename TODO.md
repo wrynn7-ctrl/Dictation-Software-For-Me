@@ -252,6 +252,7 @@ For Ubuntu with GNOME on Wayland, using the dictation server for speech.
       on the computer it runs on and says what hardware each really used
 - [x] Hardware detection: a button on the Advanced tab suggests the engine
       for each computer; notifications when speech ends up on the processor
+- [x] Confirmed on the RTX 5080 PC: hardware detection and the speed test
 - [ ] Parakeet on a graphics card: the code path and install steps are written
       (README, "Comparing the engines on your computer") but have never run on
       a real card. Run the speed test on the RTX 5080 to find out.
