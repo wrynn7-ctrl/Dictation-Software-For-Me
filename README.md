@@ -291,13 +291,45 @@ With Parakeet:
 - The **Vocabulary word list is not used**. Pronunciation rules ("heard as"
   → "write as"), corrections, shortcuts, commands and macros all still work.
 - The Whisper model, precision and language boxes are ignored.
-- It runs on the processor. Using a graphics card with it is not set up yet.
+- It runs on the processor unless the graphics-card build of its runtime is
+  installed; see "Comparing the engines on your computer" below.
 - It always punctuates by itself. The "spoken" punctuation setting still
   strips that and obeys the words you say, but how reliably it hears words
   such as "comma" has not been checked yet.
 
 A lighter Whisper model can also be typed into the Whisper model box, for
 example `distil-large-v3.5` or `small`.
+
+### Comparing the engines on your computer
+
+```
+python -m dictation --benchmark
+```
+
+Speak for 10 seconds after the beep, or give it a recording instead
+(`--benchmark clip.wav`). Each engine transcribes the same audio three times.
+The report shows how long each took, the words it wrote, and what it really
+ran on; a row that was meant for the graphics card but ended up on the
+processor is marked. It is also saved as `benchmark.txt` beside `config.json`.
+From the installed app: `"C:\Program Files\Dictation\Dictation.exe" --benchmark`
+(the report opens when it finishes).
+
+Whisper uses the NVIDIA card out of the box. Parakeet uses the processor
+unless you swap in the graphics-card build of its runtime (source install
+only, and **not yet tried on a real card**):
+
+```
+pip uninstall -y onnxruntime
+pip install "onnxruntime-gpu[cuda,cudnn]==1.25.1"
+```
+
+That version uses the same generation of NVIDIA libraries as Whisper; newer
+ones use a different generation and may clash with it. Running
+`pip install -r requirements.txt` again puts the processor build back beside
+it, so repeat the two commands afterwards. To undo:
+`pip uninstall -y onnxruntime-gpu` then `pip install onnxruntime`. On the
+graphics card Parakeet downloads its full-size files (about 2.5 GB) in place
+of the compact ones.
 
 The server can use Parakeet too: `python -m dictation_server serve --engine parakeet-v2 --device cpu`.
 The engine also decides what the server fallback uses on each computer, so a

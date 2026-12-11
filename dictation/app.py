@@ -97,6 +97,25 @@ def _sign_in(address: str, path: Path) -> int:
     return 0
 
 
+def _benchmark(recording: str, path: Path) -> int:
+    from . import benchmark, desktop
+
+    windowed = sys.stdout is None  # the installed app has no console to print to
+    report = path.parent / "benchmark.txt"
+    report.parent.mkdir(parents=True, exist_ok=True)
+    if windowed:
+        _redirect_output_to_log(path)
+    try:
+        code = benchmark.main(config_mod.load(path), Path(recording) if recording else None, report)
+    except Exception as exc:
+        report.write_text(f"The speed test could not run: {type(exc).__name__}: {exc}\n", encoding="utf-8")
+        print(report.read_text(encoding="utf-8"))
+        code = 1
+    if windowed:
+        desktop.open_path(report)
+    return code
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="dictation", description="Local speech-to-text dictation")
     parser.add_argument("--config", type=Path, help="path to config.json")
@@ -108,6 +127,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="Linux: start or stop dictating in the running app (for a desktop keyboard shortcut)")
     parser.add_argument("--self-test", type=Path, metavar="FILE",
                         help="check that every component loads, write a report to FILE and exit")
+    parser.add_argument("--benchmark", nargs="?", const="", metavar="RECORDING",
+                        help="time Whisper and Parakeet on this computer, using a .wav file or 10 seconds "
+                             "from the microphone, and exit")
     args = parser.parse_args(argv)
 
     if args.self_test:
@@ -136,6 +158,8 @@ def main(argv: list[str] | None = None) -> int:
     path = args.config or config_mod.default_path()
     if args.sign_in:
         return _sign_in(args.sign_in, path)
+    if args.benchmark is not None:
+        return _benchmark(args.benchmark, path)
     log_path = _redirect_output_to_log(path) if sys.stdout is None else None
     try:
         cfg = config_mod.load(path)

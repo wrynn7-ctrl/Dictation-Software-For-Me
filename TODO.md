@@ -240,9 +240,11 @@ For Ubuntu with GNOME on Wayland, using the dictation server for speech.
 
 - [ ] Transcribe audio files
 - [x] NVIDIA Parakeet as an alternative engine (Settings > Advanced > Engine)
-- [ ] Parakeet on a graphics card: needs a different build of one library
-      (NVIDIA: `onnxruntime-gpu`; AMD/Intel on Windows: `onnxruntime-directml`),
-      which clashes with the one Whisper installs. Not set up or tested.
+- [x] Speed test: `python -m dictation --benchmark` times Whisper and Parakeet
+      on the computer it runs on and says what hardware each really used
+- [ ] Parakeet on a graphics card: the code path and install steps are written
+      (README, "Comparing the engines on your computer") but have never run on
+      a real card. Run the speed test on the RTX 5080 to find out.
 - [ ] Teach Parakeet words (it has no equivalent of Whisper's word list yet)
 - [ ] Check how Parakeet writes spoken punctuation words ("comma", "full stop")
 

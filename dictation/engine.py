@@ -142,6 +142,22 @@ def contains_speech(audio: np.ndarray, vad=None, threshold: float = 0.5) -> bool
     return any(vad(audio[start:start + FRAME]) >= threshold for start in range(0, len(audio) - FRAME + 1, FRAME))
 
 
+GPU_PROVIDERS = ("CUDAExecutionProvider", "DmlExecutionProvider")  # NVIDIA, or any Windows graphics card
+
+
+def session_providers(model, depth: int = 3) -> list[str]:
+    """What a loaded Parakeet model really runs on, most preferred first ([] if it cannot be told)."""
+    if hasattr(model, "get_providers"):
+        return list(model.get_providers())
+    if depth:
+        for part in getattr(model, "__dict__", {}).values():
+            if hasattr(part, "__dict__") or hasattr(part, "get_providers"):
+                found = session_providers(part, depth - 1)
+                if found:
+                    return found
+    return []
+
+
 class ParakeetEngine:
     """NVIDIA's Parakeet model, run without NVIDIA's toolkit. Quick even on a
     processor alone, so it suits computers without an NVIDIA card. It cannot be
@@ -155,10 +171,30 @@ class ParakeetEngine:
             import onnx_asr
 
             load = onnx_asr.load_model
+        if self.device == "cuda":
+            self._prepare_gpu()
         # The compact ("int8") files are for processors; a GPU runs the full-size ones.
         self.model = load(PARAKEET_MODELS[cfg.engine], quantization=None if self.device == "cuda" else "int8",
                           providers=providers)
+        used = session_providers(self.model)
+        if self.device == "cuda" and used and not set(used) & set(GPU_PROVIDERS):
+            # onnxruntime quietly carries on without the graphics card when it cannot start it.
+            print("WARNING: Parakeet could not use the graphics card; using the processor instead.")
+            self.device = "cpu"
+            self.model = load(PARAKEET_MODELS[cfg.engine], quantization="int8", providers=["CPUExecutionProvider"])
+            used = ["CPUExecutionProvider"]
+        self.provider = (used or providers)[0]
         self.model.recognize(np.zeros(16_000, dtype=np.float32), sample_rate=16_000)  # warm up
+
+    @staticmethod
+    def _prepare_gpu() -> None:
+        _add_nvidia_dlls()
+        try:
+            import onnxruntime
+
+            onnxruntime.preload_dlls()  # finds the pip-installed NVIDIA libraries
+        except Exception:  # an older onnxruntime, or nothing to load: the session reports any real problem
+            pass
 
     def _has_speech(self, audio: np.ndarray) -> bool:
         from .vad import SileroVad
@@ -174,7 +210,7 @@ class ParakeetEngine:
 
         available = onnxruntime.get_available_providers()
         if wanted == "cuda":
-            for provider in ("CUDAExecutionProvider", "DmlExecutionProvider"):  # NVIDIA, or any Windows GPU
+            for provider in GPU_PROVIDERS:
                 if provider in available:
                     return [provider, "CPUExecutionProvider"], "cuda"
         return ["CPUExecutionProvider"], "cpu"

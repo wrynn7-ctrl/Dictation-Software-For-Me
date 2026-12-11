@@ -601,3 +601,83 @@ def test_real_models_transcribe_speech(name):
     assert words[:5] == ["and", "so", "my", "fellow", "americans"] and words[-3:] == ["for", "your", "country"]
     assert model.transcribe(np.zeros(32_000, dtype=np.float32)).strip() == ""  # silence gives nothing
     assert model.transcribe(np.zeros(1_600, dtype=np.float32)).strip() == ""
+
+
+def test_parakeet_falls_back_when_the_graphics_card_will_not_start(monkeypatch):
+    from dataclasses import replace
+
+    from dictation import config, engine
+
+    class Session:
+        def __init__(self, providers):
+            self._providers = providers
+
+        def get_providers(self):
+            return self._providers
+
+    class Model:
+        def __init__(self, providers):
+            self.asr = type("Asr", (), {})()
+            self.asr._encoder = Session(providers)
+
+        def recognize(self, audio, sample_rate):
+            return "ok"
+
+    loaded = []
+
+    def load(name, quantization, providers):
+        loaded.append((quantization, providers[0]))
+        return Model(["CPUExecutionProvider"] if broken[0] else providers)
+
+    monkeypatch.setattr(engine.ParakeetEngine, "_providers",
+                        staticmethod(lambda wanted: (["CUDAExecutionProvider", "CPUExecutionProvider"], "cuda")))
+    monkeypatch.setattr(engine.ParakeetEngine, "_prepare_gpu", staticmethod(lambda: None))
+    cfg = replace(config.Config(), engine="parakeet-v2", device="cuda")
+    broken = [False]
+    working = engine.ParakeetEngine(cfg, load=load, speech=lambda audio: True)
+    assert (working.device, working.provider) == ("cuda", "CUDAExecutionProvider") and loaded == [(None, "CUDAExecutionProvider")]
+    broken[0], loaded[:] = True, []
+    fallen = engine.ParakeetEngine(cfg, load=load, speech=lambda audio: True)
+    assert (fallen.device, fallen.provider) == ("cpu", "CPUExecutionProvider")
+    assert loaded == [(None, "CUDAExecutionProvider"), ("int8", "CPUExecutionProvider")]  # compact files for the processor
+    assert engine.session_providers(object()) == []
+
+
+def test_benchmark_times_each_engine_and_reports_honestly(tmp_path):
+    import wave
+    from dataclasses import replace
+
+    from dictation import benchmark, config
+
+    cfg = replace(config.Config(), device="cuda")
+    assert benchmark.plan(cfg) == [("whisper", "cuda"), ("parakeet-v2", "cuda"), ("parakeet-v2", "cpu")]
+    assert benchmark.plan(replace(cfg, device="cpu")) == [("whisper", "cpu"), ("parakeet-v2", "cpu")]
+
+    ticks = iter(range(1000))
+    made = []
+
+    class Fake:
+        def __init__(self, cfg):
+            made.append((cfg.engine, cfg.device, cfg.compute_type))
+            if cfg.engine == "whisper":
+                raise RuntimeError("no card")
+            self.device, self.provider = "cpu", "CPUExecutionProvider"  # could not use the GPU
+
+        def transcribe(self, audio):
+            return "hello"
+
+    results = benchmark.run(cfg, np.zeros(32_000, dtype=np.float32), create=Fake, clock=lambda: next(ticks))
+    assert made == [("whisper", "cuda", "float16"), ("parakeet-v2", "cuda", "float16"), ("parakeet-v2", "cpu", "int8")]
+    assert "no card" in results[0]["error"] and results[1]["typical_s"] == 1 and results[1]["text"] == "hello"
+    text = benchmark.as_text(results, 2.0)
+    assert "FAILED: RuntimeError: no card" in text and "NOT the graphics card" in text and "'hello'" in text
+    assert text.count("NOT the graphics card") == 1  # the processor row is what was asked for
+
+    path = tmp_path / "clip.wav"
+    with wave.open(str(path), "wb") as wav:
+        wav.setnchannels(2), wav.setsampwidth(2), wav.setframerate(48_000)
+        wav.writeframes((np.ones((48_000, 2)) * 16384).astype(np.int16).tobytes())
+    audio = benchmark.load_audio(path)
+    assert len(audio) == 16_000 and abs(float(audio.mean()) - 0.5) < 0.01
+    report = tmp_path / "benchmark.txt"
+    said = []
