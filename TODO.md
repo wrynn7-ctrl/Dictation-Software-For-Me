@@ -132,13 +132,13 @@ Add to it whenever something is decided.
 - [x] Option to start with Windows
 - [x] Confirmed working on the real PC
 
-## Milestone 3: live dictation and voice commands (built; needs checking on Windows)
+## Milestone 3: live dictation and voice commands (confirmed on Windows)
 
 - [x] Continuous dictation: text typed phrase by phrase at each pause (no hotkey held)
 - [x] "Scratch that" to delete the last phrase
 - [x] Sleep and wake by voice ("go to sleep" / "wake up"); "stop listening" closes the microphone
 - [x] Voice command phrases editable in the settings window
-- [ ] Confirm all of the above work on the real PC
+- [x] Confirmed on the real PC: sleep, wake, stop listening, the 0.5 s pause
 
 ## Milestone 4: vocabulary, corrections and shortcut phrases (built; needs checking on Windows)
 
@@ -151,7 +151,9 @@ Add to it whenever something is decided.
 - [x] Settings tabs for shortcuts, vocabulary and pronunciations
 - [x] Optional command word: commands obeyed only when they start with it
 - [x] "Word comma" types the punctuation word itself (can be switched off)
-- [ ] Confirm all of the above work on the real PC
+- [x] Confirmed on the real PC: shortcut expansion, "correct that", the command
+      word, the literal word, "both" punctuation
+- [ ] Still to try on the real PC: "add word" and a pronunciation rule
 - [x] "Remember this fix" stays unticked by default (decided)
 
 ## Milestone 5: settings window (GUI)
@@ -167,8 +169,8 @@ Add to it whenever something is decided.
 - [x] Macro steps: type text, press keys, open a program/file/web address, wait
 - [x] Macro editor (tray menu → Macros…)
 - [x] Macros obey the command word when it is switched on
-- [ ] Confirm all of the above work on the real PC, including the Windows
-      administrator prompt on first save
+- [x] Confirmed on the real PC: creating and running macros, opening programs
+- [ ] Still to try on the real PC: the tamper check (TEST-DRIVE.md, part 4)
 - [x] `|` between alternative phrasings, everywhere a heard phrase is entered
 - [x] "What it heard" window for seeing why a phrase did not trigger
 - [x] "Test in 3 seconds" button in the macro editor

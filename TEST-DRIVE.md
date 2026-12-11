@@ -6,7 +6,10 @@ something misbehaves, note what you said or did and what happened; the tray
 menu's **What it heard…** and **Open log** are the two things worth copying
 into the report.
 
-Already confirmed by you: the Windows installer installs and the app runs.
+Already confirmed by you: the Windows installer installs and the app runs;
+sleep, wake and stop listening; shortcut expansion; "correct that"; the
+command word and the literal word; macros; the 0.5 second pause; and "both"
+punctuation. Those boxes are ticked below.
 
 Rough time: part 1 takes ten minutes, parts 2 and 3 about half an hour
 together, parts 4 and 5 an evening each.
@@ -35,12 +38,12 @@ Open Notepad and keep the cursor in it.
 - [ ] **Continuous, default pause.** Switch to Continuous, press the hotkey
       once, and speak three sentences with natural pauses. Each is typed when
       you pause.
-- [ ] **Continuous, 0.5 second pause.** Set the pause to 0.5 on the General
+- [x] **Continuous, 0.5 second pause.** Set the pause to 0.5 on the General
       tab. Does it feel quicker without chopping sentences in two?
 - [ ] **"Scratch that"** deletes the last phrase; said again, the one before.
-- [ ] **"Go to sleep"** (icon turns blue, nothing typed), then **"wake up"**.
-- [ ] **"Stop listening"** closes the microphone; the hotkey resumes.
-- [ ] **Command word.** Voice commands tab: tick "Only obey commands that
+- [x] **"Go to sleep"** (icon turns blue, nothing typed), then **"wake up"**.
+- [x] **"Stop listening"** closes the microphone; the hotkey resumes.
+- [x] **Command word.** Voice commands tab: tick "Only obey commands that
       start with", use "computer". Plain "scratch that" should now be typed
       as words; "computer scratch that" should delete. Untick afterwards if
       you prefer it off.
@@ -49,10 +52,10 @@ Open Notepad and keep the cursor in it.
 
 ## 3. Words, shortcuts and punctuation (15 minutes)
 
-- [ ] **Shortcut phrase.** Add one on the Shortcuts tab, then say it alone
+- [x] **Shortcut phrase.** Add one on the Shortcuts tab, then say it alone
       and also in the middle of a sentence. The full text replaces it both
       times, and "scratch that" removes the whole expansion in one go.
-- [ ] **"Correct that".** After a phrase comes out wrong, say it. A box opens
+- [x] **"Correct that".** After a phrase comes out wrong, say it. A box opens
       with the phrase; fix it, press Enter, and the text in Notepad is
       replaced. The "remember this" box should start unticked.
 - [ ] **"Add word".** Say it, teach a name, then dictate a sentence using
@@ -62,19 +65,19 @@ Open Notepad and keep the cursor in it.
 - [ ] **Spoken only punctuation.** General tab > Punctuation > Spoken only.
       Say "hello comma how are you question mark new line". Expect
       `Hello, how are you?` and a new line, with nothing added on its own.
-- [ ] **"Both" punctuation.** Choose "Automatic, and spoken words too" and
+- [x] **"Both" punctuation.** Choose "Automatic, and spoken words too" and
       say the same thing. Spoken marks are obeyed and the rest is punctuated
       for you, without doubled marks such as `,,` or `?.`.
-- [ ] **Literal word.** In either of those modes say "word comma". It should
+- [x] **Literal word.** In either of those modes say "word comma". It should
       type the word "comma".
 
 ## 4. Macros (10 minutes)
 
-- [ ] **Create one.** Tray > Macros… > add a macro with an Open step
+- [x] **Create one.** Tray > Macros… > add a macro with an Open step
       (`notepad`), a Wait step (1 second) and a Type text step. Saving asks
       for the macro passphrase, and the very first save asks Windows for
       administrator approval once.
-- [ ] **Run it by voice.** Say its phrase on its own. Dictating and running
+- [x] **Run it by voice.** Say its phrase on its own. Dictating and running
       macros should never ask for the passphrase.
 - [ ] **Open a web page.** A macro with one Open step holding a web address
       opens it in your browser.
