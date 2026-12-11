@@ -25,6 +25,8 @@ def _add_nvidia_dlls() -> list[Path]:
 
     Returns the folders found, so a failure can say whether they are missing.
     """
+    if sys.platform == "linux":
+        return _add_nvidia_libs_linux()
     if sys.platform != "win32":
         return []
     import ctypes
@@ -46,7 +48,35 @@ def _add_nvidia_dlls() -> list[Path]:
     return dirs
 
 
+def linux_load_order(names: list[str]) -> list[str]:
+    """cuBLAS before cuDNN, and each library's core before its parts."""
+    rank = lambda n: (0 if n.startswith("libcublasLt") else 1 if n.startswith("libcublas") else  # noqa: E731
+                      2 if n.startswith("libcudnn.so") else 3, n)
+    wanted = [n for n in names if n.startswith(("libcublas", "libcudnn")) and n.endswith((".so.12", ".so.9"))]
+    return sorted(wanted, key=rank)
+
+
+def _add_nvidia_libs_linux() -> list[Path]:
+    """Load the pip-installed NVIDIA libraries by full path, so they are found
+    without setting LD_LIBRARY_PATH. Does nothing if they are installed system-wide instead."""
+    import ctypes
+
+    dirs = [d for site in map(Path, sys.path) for d in site.glob("nvidia/*/lib")]
+    for lib_dir in dirs:
+        for name in linux_load_order([p.name for p in lib_dir.iterdir()]):
+            try:
+                ctypes.CDLL(str(lib_dir / name), mode=ctypes.RTLD_GLOBAL)
+            except OSError as exc:
+                print(f"WARNING: found {lib_dir / name} but could not load it: {exc}")
+    return dirs
+
+
 def _gpu_help(dirs: list[Path]) -> str:
+    if sys.platform == "linux":
+        if dirs:
+            return f"         NVIDIA library folders found: {', '.join(map(str, dirs))}\n"
+        return ("         The NVIDIA libraries are not installed in this Python environment.\n"
+                "         Run: pip install -r requirements-gpu-linux.txt   (and check nvidia-smi works)\n")
     if sys.platform != "win32":
         return ""
     if not dirs:

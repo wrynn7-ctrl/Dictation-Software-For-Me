@@ -1,7 +1,7 @@
 faster-whisper>=1.1
 numpy
 sounddevice
-pynput
+pynput; sys_platform == "win32"
 PySide6-Essentials
 cryptography
 # NVIDIA runtime libraries used by faster-whisper on the GPU

@@ -60,11 +60,50 @@ def _report_bad_settings(path: Path, exc: Exception, console: bool) -> None:
         QMessageBox.critical(None, "Dictation", message)
 
 
+def _sign_in(address: str, path: Path) -> int:
+    """Sign in before the first start, so a device with no GPU never loads a local model."""
+    import getpass
+    import secrets
+    import socket
+
+    from . import edition
+
+    if not edition.NETWORKED:
+        print("This is the one-computer edition; it cannot use a dictation server.")
+        return 1
+    from . import remote
+
+    try:
+        url = remote.normalize_url(address)
+        fingerprint = remote.server_identity(url)
+        if fingerprint:
+            print(f"The server's security code is:  {remote.security_code(fingerprint)}")
+            if input("Does it match the code the server shows when it starts? [y/N] ").strip().lower() != "y":
+                print("Not signed in; nothing was sent.")
+                return 1
+        user = input("User name: ").strip()
+        key_file = path.parent / f"device-{secrets.token_hex(4)}.key"
+        device_id, user = remote.enroll(url, fingerprint, user, getpass.getpass("Password: "),
+                                        socket.gethostname(), key_file)
+    except remote.ServerError as exc:
+        print(exc)
+        return 1
+    cfg = config_mod.load(path)
+    cfg.server_enabled, cfg.server_url, cfg.server_fingerprint = True, url, fingerprint
+    cfg.server_user, cfg.server_device_id, cfg.server_key_file = user, device_id, str(key_file)
+    cfg.settings_version = 0
+    config_mod.save(cfg, path)
+    print(f"Signed in as {user}. Dictation will use the server from now on.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="dictation", description="Local speech-to-text dictation")
     parser.add_argument("--config", type=Path, help="path to config.json")
     parser.add_argument("--console", action="store_true", help="run in this console instead of the tray")
     parser.add_argument("--list-devices", action="store_true", help="list microphones and exit")
+    parser.add_argument("--sign-in", metavar="ADDRESS",
+                        help="sign this device in to a dictation server from the terminal, then exit")
     parser.add_argument("--self-test", type=Path, metavar="FILE",
                         help="check that every component loads, write a report to FILE and exit")
     args = parser.parse_args(argv)
@@ -78,11 +117,13 @@ def main(argv: list[str] | None = None) -> int:
 
         print(sd.query_devices())
         return 0
-    if sys.platform != "win32":
-        print("Dictation currently runs on Windows only.")
+    if sys.platform not in ("win32", "linux"):
+        print("Dictation runs on Windows and Linux only.")
         return 1
 
     path = args.config or config_mod.default_path()
+    if args.sign_in:
+        return _sign_in(args.sign_in, path)
     log_path = _redirect_output_to_log(path) if sys.stdout is None else None
     try:
         cfg = config_mod.load(path)

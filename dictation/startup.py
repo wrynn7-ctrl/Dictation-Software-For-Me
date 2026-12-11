@@ -1,4 +1,5 @@
-"""'Start with Windows' via the current user's Run registry key (no admin needed)."""
+"""Starting at sign-in: the current user's Run registry key on Windows, an
+autostart entry on Linux. Neither needs administrator rights."""
 from __future__ import annotations
 
 import sys
@@ -21,7 +22,22 @@ def command(executable: str = sys.executable, launcher: Path = LAUNCHER) -> str:
     return f'"{exe}" "{launcher}"'
 
 
+def _desktop_file() -> Path:
+    import os
+
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "autostart" / "dictation.desktop"
+
+
+def linux_command(executable: str = sys.executable) -> str:
+    if getattr(sys, "frozen", False):
+        return f'"{sys.executable}"'
+    return f'"{executable}" -m dictation'
+
+
 def is_enabled() -> bool:
+    if sys.platform != "win32":
+        return _desktop_file().exists()
     import winreg
 
     try:
@@ -33,6 +49,17 @@ def is_enabled() -> bool:
 
 
 def set_enabled(enabled: bool) -> None:
+    if sys.platform != "win32":
+        path = _desktop_file()
+        if enabled:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                "[Desktop Entry]\nType=Application\nName=Dictation\n"
+                f"Exec={linux_command()}\nPath={LAUNCHER.parent}\nX-GNOME-Autostart-enabled=true\n",
+                encoding="utf-8")
+        else:
+            path.unlink(missing_ok=True)
+        return
     import winreg
 
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:

@@ -97,6 +97,12 @@ def listen(combo: str, mode: str, on_action: Callable[[str], None]):
 
     `on_action` runs on the hook thread and must return quickly.
     """
+    import sys
+
+    if sys.platform != "win32":
+        from . import linux_input
+
+        return linux_input.listen(combo, mode, on_action)
     from pynput import keyboard
 
     state = HotkeyState(combo, mode)

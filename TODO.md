@@ -82,6 +82,11 @@ Add to it whenever something is decided.
 - **Two editions, one codebase** (not two copies of the project): a
   one-computer edition with no server code in it, and a networked edition.
   Fixes and features reach both. They share an install location and settings.
+- **Linux**: Ubuntu/GNOME on Wayland, speech done by the server. Wayland stops
+  programs watching the keyboard or typing into each other, so the hotkey is
+  read from the keyboard devices and text is typed by a virtual keyboard. That
+  needs the account to be in the `input` group, which also lets any program
+  you run read your keystrokes: the usual trade-off for this kind of tool.
 - **Installer**: built with PyInstaller and Inno Setup, installed to Program
   Files so changing the program needs administrator approval. Settings and
   macros stay in your user folder, so reinstalling or updating keeps them.
@@ -175,12 +180,31 @@ is asked for only when adding or editing macros, never to start or dictate.
 - [ ] The speech model is still downloaded on first run (about 1.6 GB); it
       could be put inside the installer instead
 
+## Milestone 9: Linux (built; not yet run on a real Linux desktop)
+
+For Ubuntu with GNOME on Wayland, using the dictation server for speech.
+
+- [x] Global hotkey read from the keyboard devices (works on Wayland and X11)
+- [x] Typing through a virtual keyboard (works on Wayland and X11)
+- [x] Tray icon, settings, macros, start at login, single-instance check
+- [x] Sign in to the server from the terminal before first start (`--sign-in`)
+- [x] One-time setup script for the app (`linux/setup.sh`)
+- [x] Linux server: setup script, runs as a service at boot (`linux/setup-server.sh`)
+- [ ] First real run of the app on Ubuntu
+- [ ] First real run of the server on Linux with an NVIDIA card
+- [ ] Keyboard layouts other than US for typing
+- [ ] The hotkey is also seen by the program you are in (it cannot be hidden
+      from it the way Windows allows); a proper fix needs a GNOME-specific method
+- [ ] "Correct that" and "add word" boxes may open behind the current window
+      on Wayland, which does not let a program bring itself to the front
+- [ ] Macro tamper check on Linux keeps its checking key in your own folder,
+      so it is weaker than on Windows until the key is moved somewhere root-owned
+- [ ] A packaged Linux app (for now it runs from the project folder)
+
 ## Later / ideas
 
 - [ ] Transcribe audio files
 - [ ] Try the NVIDIA Parakeet model as an alternative engine
-- [ ] Linux version, after the Windows version is done
-      (needs Linux replacements for typing into windows, the global hotkey and start-at-login)
 
 ## Milestone 8: home server (built; needs checking on your machines)
 

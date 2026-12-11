@@ -1,0 +1,4 @@
+# Only for a Linux machine that runs the speech model itself (the server, or a
+# desktop with its own NVIDIA card). Not needed when using a dictation server.
+nvidia-cublas-cu12>=12.8
+nvidia-cudnn-cu12>=9

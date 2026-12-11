@@ -42,6 +42,10 @@ def _checks():
         return f"PortAudio {sd.get_portaudio_version()[1]}"
 
     def hotkey():
+        if sys.platform != "win32":
+            from . import linux_input  # noqa: F401
+
+            return "Linux keyboard devices"
         from pynput import keyboard  # noqa: F401
 
         return "keyboard hook available"

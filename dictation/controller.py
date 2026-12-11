@@ -38,15 +38,25 @@ def _default_engine(cfg: Config):
     return FasterWhisperEngine(cfg)
 
 
-def _default_typer(text: str) -> None:
-    from .typer import type_text
+def _keys():
+    """The module that types into the active window on this system."""
+    import sys
 
-    type_text(text)
+    if sys.platform == "win32":
+        from . import typer
+
+        return typer
+    from . import linux_input
+
+    return linux_input
+
+
+def _default_typer(text: str) -> None:
+    _keys().type_text(text)
 
 
 def _default_macro_runner(steps: list[dict]) -> None:
-    from .typer import press_keys, type_text
-
+    type_text, press_keys = _keys().type_text, _keys().press_keys
     macros_mod.run(steps, type_text=type_text, press_keys=press_keys)
 
 
@@ -57,9 +67,9 @@ def _default_vad():
 
 
 def _default_beep(freq: int) -> None:
-    import winsound
+    from .desktop import beep
 
-    winsound.Beep(freq, 60)
+    beep(freq)
 
 
 class Controller:

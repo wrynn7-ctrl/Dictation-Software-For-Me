@@ -279,6 +279,8 @@ others run the same app with "use a server" switched on, and need no GPU.
 
 ### On the server machine
 
+These steps are for a Windows server; for Ubuntu see [Linux as the server](#linux-as-the-server).
+
 Set it up like the app (the Setup section above: Python, `.venv`,
 `pip install -r requirements.txt`). Then, in the project folder with the
 `.venv` active:
@@ -331,6 +333,57 @@ again with the same name changes that account's password.
 
 The server is meant for your home network. To reach it from elsewhere, use a
 VPN into your home network rather than opening the port to the internet.
+
+## Linux
+
+Built for Ubuntu with the standard GNOME desktop (Wayland or X11), using a
+dictation server for the speech. The Linux machine needs no GPU.
+
+```bash
+git clone https://github.com/wrynn7-ctrl/Dictation-Software-For-Me.git
+```
+```bash
+cd Dictation-Software-For-Me && bash linux/setup.sh
+```
+
+The script installs what the app needs, lets your account read the keyboard
+(for the hotkey) and create a virtual keyboard (for typing), and adds
+Dictation to the applications menu. Then:
+
+1. **Log out and back in**, so the new permission takes effect.
+2. Sign in to your server (it shows the server's security code to check):
+   ```bash
+   .venv/bin/python -m dictation --sign-in 192.168.1.50
+   ```
+3. Start **Dictation** from the applications menu. The icon appears in the top bar.
+
+How it differs from Windows:
+
+- **The hotkey is not hidden from the program you are in.** Windows lets the
+  app swallow the hotkey; Linux does not, so the program in front also
+  receives it. Ctrl+Shift+Space does nothing in most programs. If it gets in
+  the way, pick a key such as Pause or Scroll Lock in Settings.
+- **Typing assumes a US keyboard layout.** Characters not on a US keyboard
+  (accents, curly quotes, long dashes) are entered with the desktop's
+  Ctrl+Shift+U method, which works in most but not all programs.
+- **Pop-up boxes** ("correct that", "add word") may open behind the current
+  window; click them in the top bar or dock.
+- **Permission trade-off:** being in the `input` group lets any program you
+  run read your keystrokes. That is how this kind of tool has to work on Wayland.
+- Macros can open programs by name (`firefox`), files, folders and web addresses.
+
+### Linux as the server
+
+On an Ubuntu machine with an NVIDIA card and its driver installed
+(`nvidia-smi` works):
+
+```bash
+bash linux/setup-server.sh
+```
+
+It installs the server and registers it as a service. Then, as the script
+says at the end: create your account, enable the service, and read its
+security code with `.venv/bin/python -m dictation_server code`.
 
 ## Known limits
 

@@ -97,12 +97,31 @@ def open_target(value: str) -> None:
     Goes through the Windows shell, as the Run box does, so program names such
     as "chrome" are found even though they are not on the PATH.
     """
+    program, arguments = split_target(value)
+    if sys.platform != "win32":
+        _open_on_linux(program, arguments)
+        return
     import ctypes
 
-    program, arguments = split_target(value)
     result = ctypes.windll.shell32.ShellExecuteW(None, "open", program, arguments or None, None, 1)
     if result <= 32:
         raise OSError(f"Windows could not open \"{program}\" (code {result}). Check the name or path.")
+
+
+def _open_on_linux(program: str, arguments: str) -> None:
+    """A program on the PATH is started with its arguments; anything else (a
+    file, folder or web address) is handed to the desktop to open."""
+    import shlex
+    import shutil
+    import subprocess
+
+    quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "start_new_session": True}
+    if shutil.which(program):
+        subprocess.Popen([program, *shlex.split(arguments)], **quiet)
+    elif "://" in program or os.path.exists(os.path.expanduser(program)):
+        subprocess.Popen(["xdg-open", os.path.expanduser(program)], **quiet)
+    else:
+        raise OSError(f"Could not find \"{program}\". Use a program name, a full path or a web address.")
 
 
 def run(steps: list[dict], *, type_text: Callable[[str], None], press_keys: Callable[[str], None],

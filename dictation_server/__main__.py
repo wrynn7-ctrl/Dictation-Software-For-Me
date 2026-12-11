@@ -4,6 +4,7 @@
     python -m dictation_server serve              run the server
     python -m dictation_server devices            list signed-in devices
     python -m dictation_server revoke DEVICE_ID   sign a device out for good
+    python -m dictation_server code               show the security code
 """
 from __future__ import annotations
 
@@ -49,6 +50,7 @@ def main(argv: list[str] | None = None) -> int:
                        help="plain HTTP on this computer only, for use behind a proxy such as Caddy")
     sub.add_parser("add-user", help="create an account or change its password").add_argument("name")
     sub.add_parser("devices", help="list signed-in devices")
+    sub.add_parser("code", help="show the security code devices see when signing in")
     sub.add_parser("revoke", help="sign a device out for good").add_argument("device_id")
     args = parser.parse_args(argv)
 
@@ -74,6 +76,13 @@ def main(argv: list[str] | None = None) -> int:
         for d in store.devices():
             seen = time.strftime("%Y-%m-%d %H:%M", time.localtime(d["last_seen"])) if d["last_seen"] else "never"
             print(f"{d['id']}  {d['user']:<12} {d['name']:<24} last used {seen}{'  REVOKED' if d['revoked'] else ''}")
+        return 0
+    if args.command == "code":
+        cert = args.data / "cert.pem"
+        if not cert.exists():
+            print("No security code yet: it is created the first time the server runs.")
+            return 1
+        print(f"Security code: {tls.security_code(tls.fingerprint(cert))}")
         return 0
     if args.command == "revoke":
         print("Device signed out." if store.revoke(args.device_id) else "No device has that id.")

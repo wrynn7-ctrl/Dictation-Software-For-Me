@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
 from . import config as config_mod
 from . import controller as ctl
+from . import desktop
 from . import edition
 from . import startup
 from . import winfocus
@@ -125,8 +126,8 @@ class Tray(QObject):
             group.addAction(action)
             self.mode_actions[mode] = action
 
-        if sys.platform == "win32":
-            self.autostart = self.menu.addAction("Start with Windows")
+        if sys.platform in ("win32", "linux"):
+            self.autostart = self.menu.addAction("Start with Windows" if sys.platform == "win32" else "Start at login")
             self.autostart.setCheckable(True)
             self.autostart.setChecked(startup.is_enabled())
             self.autostart.triggered.connect(startup.set_enabled)
@@ -135,9 +136,9 @@ class Tray(QObject):
         self.menu.addAction("Settings…").triggered.connect(self.open_settings)
         self.menu.addAction("Macros…").triggered.connect(self.open_macros)
         self.menu.addAction("What it heard…").triggered.connect(self.open_heard)
-        self.menu.addAction("Open settings file").triggered.connect(lambda: os.startfile(self.config_path))
+        self.menu.addAction("Open settings file").triggered.connect(lambda: desktop.open_path(self.config_path))
         if log_path:
-            self.menu.addAction("Open log").triggered.connect(lambda: os.startfile(self.log_path))
+            self.menu.addAction("Open log").triggered.connect(lambda: desktop.open_path(self.log_path))
         self.menu.addSeparator()
         self.menu.addAction("Exit").triggered.connect(self.exit)
 
@@ -378,21 +379,10 @@ class Tray(QObject):
         QApplication.quit()
 
 
-def _already_running() -> bool:
-    """Two copies would both react to the hotkey and type everything twice."""
-    if sys.platform != "win32":
-        return False
-    import ctypes
-
-    global _mutex  # keep the handle alive for the life of the process
-    _mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "DictationSoftwareSingleInstance")
-    return ctypes.windll.kernel32.GetLastError() == 183  # ERROR_ALREADY_EXISTS
-
-
 def run(cfg: Config, config_path: Path, log_path: Path | None) -> int:
     app = QApplication(sys.argv[:1])
     app.setQuitOnLastWindowClosed(False)
-    if _already_running():
+    if desktop.already_running(config_path.parent):
         QMessageBox.information(None, "Dictation", "Dictation is already running. Look for its icon in the notification area.")
         return 1
     if not QSystemTrayIcon.isSystemTrayAvailable():
