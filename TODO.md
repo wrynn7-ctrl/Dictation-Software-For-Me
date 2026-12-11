@@ -141,7 +141,7 @@ Add to it whenever something is decided.
 - [x] Confirmed on the real PC: all three hotkey modes, "scratch that", sleep,
       wake, stop listening, the 0.5 s pause, turning dictation off from the tray
 
-## Milestone 4: vocabulary, corrections and shortcut phrases (built; needs checking on Windows)
+## Milestone 4: vocabulary, corrections and shortcut phrases (confirmed on Windows)
 
 - [x] Shortcut phrases (plain text expansions): say a short trigger, the full
       user-defined text is typed
@@ -154,7 +154,7 @@ Add to it whenever something is decided.
 - [x] "Word comma" types the punctuation word itself (can be switched off)
 - [x] Confirmed on the real PC: shortcut expansion, "correct that", the command
       word, the literal word, "both" punctuation
-- [ ] Still to try on the real PC: "add word" and a pronunciation rule
+- [x] Confirmed on the real PC: "add word", a pronunciation rule, "spoken only" punctuation
 - [x] "Remember this fix" stays unticked by default (decided)
 
 ## Milestone 5: settings window (GUI)

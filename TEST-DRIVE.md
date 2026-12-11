@@ -9,7 +9,7 @@ into the report.
 Already confirmed by you: the Windows installer installs and the app runs;
 sleep, wake and stop listening; shortcut expansion; "correct that"; the
 command word and the literal word; macros; the 0.5 second pause; and "both"
-punctuation; and all of part 2. Those boxes are ticked below.
+punctuation; and all of parts 2 and 3. Those boxes are ticked below.
 
 Rough time: part 1 takes ten minutes, parts 2 and 3 about half an hour
 together, parts 4 and 5 an evening each.
@@ -58,11 +58,11 @@ Open Notepad and keep the cursor in it.
 - [x] **"Correct that".** After a phrase comes out wrong, say it. A box opens
       with the phrase; fix it, press Enter, and the text in Notepad is
       replaced. The "remember this" box should start unticked.
-- [ ] **"Add word".** Say it, teach a name, then dictate a sentence using
+- [x] **"Add word".** Say it, teach a name, then dictate a sentence using
       that name.
-- [ ] **Pronunciation rule.** Vocabulary tab: add one (for example "e m d r"
+- [x] **Pronunciation rule.** Vocabulary tab: add one (for example "e m d r"
       → "EMDR") and dictate it.
-- [ ] **Spoken only punctuation.** General tab > Punctuation > Spoken only.
+- [x] **Spoken only punctuation.** General tab > Punctuation > Spoken only.
       Say "hello comma how are you question mark new line". Expect
       `Hello, how are you?` and a new line, with nothing added on its own.
 - [x] **"Both" punctuation.** Choose "Automatic, and spoken words too" and
