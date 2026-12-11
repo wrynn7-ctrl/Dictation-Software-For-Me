@@ -68,6 +68,11 @@ Add to it whenever something is decided.
   server is unreachable has those edits replaced if another device saved since.
 - Device-only settings (never shared): hotkey, mode, microphone, pause length,
   model choice, macros.
+- The dedicated server will probably run Ubuntu, without a desktop at boot.
+  GNOME is installed but started only when working at the machine
+  (`sudo systemctl start gdm3`). Day-to-day management from the PC over SSH
+  with a key, plus Cockpit in the browser; remote desktop for the odd longer
+  session. To be set up when the server machine is bought.
 - Hardware being considered: MSI Aegis RS2 with RTX 5060 Ti 16 GB, memory to
   be raised to 32 GB. The old GTX 1080 would also work, more slowly.
 
@@ -243,7 +248,9 @@ small interface app and connects to it.
 - [x] Server keeps no audio and logs nothing that was said
 - [ ] First real run: server on one PC, app on another
 - [ ] Test the GTX 1080 as the server GPU (use `--compute-type float32` or `int8`, not `float16`)
-- [ ] Run the server automatically when its machine starts
+- [x] Run the server automatically when its machine starts (Linux: `linux/setup-server.sh`)
+- [ ] When the dedicated server arrives: Ubuntu, SSH key sign-in, Cockpit,
+      fixed address in the router, desktop off at boot, then `linux/setup-server.sh`
 - [ ] Setup steps for a Linux server, once the server machine and its system are chosen
 - [ ] "Sign out" in the app should also sign the device out on the server
       (for now use `revoke` on the server)
