@@ -222,7 +222,7 @@ def test_controller_reports_cpu_fallback():
         device = "cpu"
     rig = _Rig(engine_factory=lambda cfg: CpuEngine())
     rig.wait(ctl.READY)
-    assert "CPU" in rig.notices[0]
+    assert "processor" in rig.notices[0] and "Detect this computer" in rig.notices[0]
     rig.controller.quit()
 
 
@@ -681,3 +681,51 @@ def test_benchmark_times_each_engine_and_reports_honestly(tmp_path):
     assert len(audio) == 16_000 and abs(float(audio.mean()) - 0.5) < 0.01
     report = tmp_path / "benchmark.txt"
     said = []
+
+
+def test_hardware_detection_and_advice():
+    from dataclasses import replace
+
+    from dictation import config, diagnose, hardware
+
+    assert hardware.parse_nvidia("NVIDIA GeForce RTX 5080, 16303\nNVIDIA GeForce GTX 1650, 4096\n\nnonsense\n") == [
+        ("NVIDIA GeForce RTX 5080", 16303), ("NVIDIA GeForce GTX 1650", 4096)]
+    lspci = ("00:02.0 VGA compatible controller: Intel Corporation UHD Graphics 630\n"
+             "00:1f.3 Audio device: Intel Corporation Cannon Lake PCH cAVS\n"
+             "01:00.0 3D controller: NVIDIA Corporation GA106M\n"
+             "00:14.0 USB controller: Intel Corporation USB 3.1 xHCI Host Controller\n")
+    assert hardware.parse_cards(lspci) == ["Intel Corporation UHD Graphics 630"]
+    assert hardware.parse_cards("NVIDIA GeForce RTX 5080\r\nAMD Radeon(TM) Graphics\r\n") == ["AMD Radeon(TM) Graphics"]
+
+    asked = []
+
+    def output(command):
+        asked.append(command[0])
+        return "NVIDIA GeForce RTX 5080, 16303\n" if command[0] == "nvidia-smi" else ""
+
+    found = hardware.detect(output=output, gpu_ready=lambda: True)
+    assert found.nvidia == [("NVIDIA GeForce RTX 5080", 16303)] and found.gpu_ready and found.cores >= 1
+    assert asked[0] == "nvidia-smi" and len(asked) == 2
+    assert not hardware.detect(output=lambda command: "", gpu_ready=lambda: True).gpu_ready  # no card, nothing to start
+    assert hardware._output(["no-such-program-anywhere"]) == ""
+
+    Hardware = hardware.Hardware
+    advice = hardware.recommend(found)
+    assert advice.settings() == {"engine": "whisper", "device": "cuda", "compute_type": "float16"}
+    old = hardware.recommend(Hardware(nvidia=[("NVIDIA GeForce GTX 1660", 6144)], gpu_ready=True, cores=8))
+    assert old.settings()["compute_type"] == "int8" and old.engine == "whisper"
+    no_driver = hardware.recommend(Hardware(nvidia=[("NVIDIA GeForce RTX 4070", 12288)], gpu_ready=False, cores=8))
+    assert (no_driver.engine, no_driver.device) == ("parakeet-v2", "cpu") and "driver" in no_driver.reasons[0]
+    small = hardware.recommend(Hardware(nvidia=[("NVIDIA GeForce MX150", 2048)], gpu_ready=True, cores=4))
+    assert small.engine == "parakeet-v2" and "too little memory" in small.reasons[0]
+    laptop = hardware.recommend(Hardware(cores=2), language="de")
+    assert laptop.settings() == {"engine": "parakeet-v3", "device": "cpu", "compute_type": "int8"}
+    assert any("2 processor core" in reason for reason in laptop.reasons)
+    text = hardware.describe(Hardware(other_cards=["Intel UHD"], cores=4, memory_gb=15.6), hardware.recommend(Hardware(cores=4)))
+    assert "NVIDIA card: none found" in text and "Other graphics: Intel UHD" in text and "16 GB" in text
+
+    cfg = config.Config()  # Whisper on an NVIDIA card
+    status, _, detail = diagnose._hardware(cfg, detect=lambda: Hardware(cores=8))
+    assert status == diagnose.WARN and "Parakeet, English on the processor would suit it better" in detail
+    assert diagnose._hardware(cfg, detect=lambda: found)[0] == diagnose.OK
+    assert diagnose._hardware(replace(cfg, engine="parakeet-v2", device="cpu"), detect=lambda: Hardware(cores=8))[0] == diagnose.OK

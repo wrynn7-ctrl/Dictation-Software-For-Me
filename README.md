@@ -11,7 +11,8 @@ typed into whichever window is active. Transcription runs on your own GPU with
 - **Networked edition**: the same app, plus the option to send speech to a
   [dictation server](#dictation-server) on another machine in your home.
 
-See [Installer](#installer) for building each, and [TODO.md](TODO.md) for what is planned.
+See [Installer](#installer) for building each, [TODO.md](TODO.md) for what is planned, and
+[TEST-DRIVE.md](TEST-DRIVE.md) for the checks still to be done by hand.
 
 ## Setup (Windows, NVIDIA GPU)
 
@@ -299,6 +300,24 @@ With Parakeet:
 
 A lighter Whisper model can also be typed into the Whisper model box, for
 example `distil-large-v3.5` or `small`.
+
+### Letting the app choose
+
+Settings > Advanced > **Detect this computer's hardware** looks for an NVIDIA
+card, other graphics cards, the processor and the memory, and says which
+engine suits them. **Use the suggested settings** fills in the boxes; nothing
+changes until you press Save. From a terminal: `python -m dictation --hardware`.
+
+| This computer has | Suggested |
+|---|---|
+| An NVIDIA card with 3 GB or more that can be started | Whisper on the card (older GTX cards with "int8" precision) |
+| An NVIDIA card that cannot be started | Parakeet on the processor, and advice to install or update the driver |
+| A smaller NVIDIA card, another make of card, or none | Parakeet on the processor |
+
+"Check this computer" on the Troubleshooting tab also warns when the current
+settings do not suit the hardware. If the graphics card cannot be used, or the
+server fallback ends up running Whisper on the processor, a notification says
+so and points here.
 
 ### Comparing the engines on your computer
 

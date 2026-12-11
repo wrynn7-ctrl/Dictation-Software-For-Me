@@ -415,12 +415,51 @@ class SettingsDialog(QDialog):
             "When a dictation server is in use, these settings only matter for the fallback.")
         note.setWordWrap(True)
 
+        self.detect_button = QPushButton("Detect this computer's hardware")
+        self.detect_button.clicked.connect(self._detect_hardware)
+        self.use_advice_button = QPushButton("Use the suggested settings")
+        self.use_advice_button.clicked.connect(self._use_advice)
+        self.use_advice_button.hide()
+        self.hardware_report = QLabel()
+        self.hardware_report.setWordWrap(True)
+        self.hardware_report.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self._advice = None
+        buttons = QHBoxLayout()
+        buttons.addWidget(self.detect_button)
+        buttons.addWidget(self.use_advice_button)
+        buttons.addStretch()
+
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.addWidget(box)
+        layout.addLayout(buttons)
+        layout.addWidget(self.hardware_report)
         layout.addWidget(note)
         layout.addStretch()
         return page
+
+    def _detect_hardware(self, _checked=False, detect=None) -> None:
+        from . import hardware
+
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            found = (detect or hardware.detect)()
+        finally:
+            QApplication.restoreOverrideCursor()
+        self._advice = hardware.recommend(found, self.language.text())
+        chosen = (self.engine.currentData(), self.device.currentData())
+        matches = chosen == (self._advice.engine, self._advice.device)
+        self.hardware_report.setText(hardware.describe(found, self._advice) + (
+            "\n\nThe boxes above already match this." if matches else ""))
+        self.use_advice_button.setVisible(not matches)
+
+    def _use_advice(self) -> None:
+        advice = self._advice
+        self.engine.setCurrentIndex(self.engine.findData(advice.engine))
+        self.device.setCurrentIndex(self.device.findData(advice.device))
+        self.compute_type.setCurrentText(advice.compute_type)
+        self.use_advice_button.hide()
+        self.hardware_report.setText(self.hardware_report.text() + "\n\nThe boxes above now show this. Press OK to use it.")
 
     def _server_tab(self) -> QWidget:
         cfg = self.cfg

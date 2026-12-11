@@ -482,3 +482,27 @@ def test_fallback_setting_and_controller_notice(app, server):
     assert controller._load_engine()
     controller._engine.on_notice("server gone")
     assert notices == ["server gone"]
+
+
+def test_fallback_says_when_it_runs_on_the_processor(server):
+    client, device_id = sign_in(server)
+    cfg = replace(config.Config(), server_enabled=True, server_url="https://127.0.0.1:9", server_fallback=True,
+                  server_fingerprint=server.fingerprint, server_device_id=device_id,
+                  server_key_file=str(server.folder / "device.key"))
+
+    class Slow:
+        device = "cpu"
+        def __init__(self, cfg): self.cfg = cfg
+        def transcribe(self, audio): return " local"
+
+    notices = []
+    engine = remote.RemoteEngine(cfg, local_factory=Slow)
+    engine.on_notice = notices.append
+    audio = np.zeros(1600, dtype=np.float32)
+    assert engine.transcribe(audio) == " local" and engine.transcribe(audio) == " local"
+    assert len(notices) == 2 and "running on the processor" in notices[1]  # said once, not for every phrase
+
+    notices.clear()
+    engine = remote.RemoteEngine(replace(cfg, engine="parakeet-v2"), local_factory=Slow)  # Parakeet is fine there
+    engine.on_notice = notices.append
+    assert engine.transcribe(audio) == " local" and len(notices) == 1

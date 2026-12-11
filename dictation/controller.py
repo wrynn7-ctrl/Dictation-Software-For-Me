@@ -194,7 +194,8 @@ class Controller:
             return False
         device = getattr(self._engine, "device", self.cfg.device)
         if device != self.cfg.device:
-            self._on_notice("The GPU could not be used; running on the CPU, which is much slower. See the log.")
+            self._on_notice("The graphics card could not be used; running on the processor, which is much slower. "
+                            "Settings > Advanced > \"Detect this computer's hardware\" can suggest a quicker setup.")
         return True
 
     @staticmethod

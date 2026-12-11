@@ -264,3 +264,23 @@ def test_what_it_heard_export(app, tmp_path):
     assert QApplication.clipboard().text() == expected and "Copied 2" in dialog.status.text()
     dialog.save(str(tmp_path / "log.txt"))
     assert (tmp_path / "log.txt").read_text(encoding="utf-8") == expected and "Saved 2" in dialog.status.text()
+
+
+def test_hardware_button_suggests_and_applies_settings(app):
+    from dictation import hardware
+
+    dialog = settings.SettingsDialog(config.Config(), microphones=lambda: [])
+    no_card = hardware.Hardware(other_cards=["AMD Radeon RX 7800 XT"], cores=8, processor="Ryzen", memory_gb=32)
+    dialog._detect_hardware(detect=lambda: no_card)
+    report = dialog.hardware_report.text()
+    assert "AMD Radeon RX 7800 XT cannot run Whisper" in report and "Suggested: Parakeet, English on the processor" in report
+    assert not dialog.use_advice_button.isHidden()
+    dialog.use_advice_button.click()
+    cfg = dialog.new_config()
+    assert (cfg.engine, cfg.device, cfg.compute_type) == ("parakeet-v2", "cpu", "int8")
+    assert dialog.use_advice_button.isHidden() and "Press OK" in dialog.hardware_report.text()
+
+    card = hardware.Hardware(nvidia=[("NVIDIA GeForce RTX 5080", 16303)], gpu_ready=True, cores=16)
+    dialog = settings.SettingsDialog(config.Config(), microphones=lambda: [])
+    dialog._detect_hardware(detect=lambda: card)
+    assert "already match" in dialog.hardware_report.text() and dialog.use_advice_button.isHidden()

@@ -41,6 +41,25 @@ def _speech(cfg) -> Result:
     return INFO, "Speech model", f"{name} on this computer ({'NVIDIA GPU' if cfg.device == 'cuda' else 'CPU'})"
 
 
+def _hardware(cfg, detect=None) -> Result:
+    from . import edition, hardware
+
+    if cfg.server_enabled and edition.NETWORKED and not cfg.server_fallback:
+        return INFO, "Hardware", "Not checked: speech goes to the dictation server."
+    try:
+        found = (detect or hardware.detect)()
+    except Exception as exc:
+        return WARN, "Hardware", f"Could not be read: {exc}"
+    advice = hardware.recommend(found, cfg.language)
+    card = found.nvidia[0][0] if found.nvidia else "no NVIDIA card"
+    summary = f"{card}, {found.cores} processor cores"
+    if hardware.suits(cfg, advice):
+        return OK, "Hardware", f"{summary}. The speech settings suit it."
+    where = "the NVIDIA card" if advice.device == "cuda" else "the processor"
+    return WARN, "Hardware", (f"{summary}. {hardware.ENGINE_NAMES[advice.engine]} on {where} would suit it better: "
+                              "see \"Detect this computer's hardware\" on the Advanced tab.")
+
+
 def _linux(cfg) -> list[Result]:
     import grp
 
@@ -120,7 +139,7 @@ def _linux(cfg) -> list[Result]:
 
 
 def run(cfg) -> list[Result]:
-    results = [_microphone(), _speech(cfg)]
+    results = [_microphone(), _speech(cfg), _hardware(cfg)]
     if sys.platform == "linux":
         results += _linux(cfg)
     return results

@@ -284,6 +284,9 @@ class RemoteEngine:
                 return text
         if self._local is None:
             self._local = self._local_factory(cfg)  # takes a few seconds the first time
+            if cfg.engine == "whisper" and getattr(self._local, "device", "") == "cpu":
+                self.on_notice("This computer's own speech model is running on the processor, which is slow. "
+                               "Settings > Advanced > \"Detect this computer's hardware\" can suggest a quicker one.")
         self._local.cfg = cfg
         return self._local.transcribe(audio)
 

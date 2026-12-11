@@ -1,0 +1,155 @@
+# Test drive
+
+Everything here has passed automated tests, but none of it has been tried by
+a person on real hardware unless it says so. Tick each box as you go. If
+something misbehaves, note what you said or did and what happened; the tray
+menu's **What it heard…** and **Open log** are the two things worth copying
+into the report.
+
+Already confirmed by you: the Windows installer installs and the app runs.
+
+Rough time: part 1 takes ten minutes, parts 2 and 3 about half an hour
+together, parts 4 and 5 an evening each.
+
+## 1. The 5080 PC: hardware and speed (10 minutes)
+
+- [ ] **Hardware detection.** Settings > Advanced > **Detect this computer's
+      hardware**. It should name the RTX 5080 with 16 GB, suggest Whisper on
+      the NVIDIA card, and say the boxes already match.
+- [ ] **Speed test.** In the project folder with `.venv` active, run
+      `python -m dictation --benchmark` and speak for 10 seconds after the
+      beep. Paste me the report (also saved as `benchmark.txt` beside
+      `config.json`). Whisper's row should say "ran on: graphics card".
+- [ ] **Optional: Parakeet on the card.** Follow "Comparing the engines on
+      your computer" in the README, run the speed test again, and send the
+      report. This path has never run anywhere, so a failure here is useful
+      news, not a surprise.
+
+## 2. Everyday dictation on Windows (15 minutes)
+
+Open Notepad and keep the cursor in it.
+
+- [ ] **Hold to talk.** Hold Ctrl+Shift+Space, say a sentence, release. The
+      text appears, capitalised and punctuated.
+- [ ] **Press to start, press again.** Switch mode in the tray menu and repeat.
+- [ ] **Continuous, default pause.** Switch to Continuous, press the hotkey
+      once, and speak three sentences with natural pauses. Each is typed when
+      you pause.
+- [ ] **Continuous, 0.5 second pause.** Set the pause to 0.5 on the General
+      tab. Does it feel quicker without chopping sentences in two?
+- [ ] **"Scratch that"** deletes the last phrase; said again, the one before.
+- [ ] **"Go to sleep"** (icon turns blue, nothing typed), then **"wake up"**.
+- [ ] **"Stop listening"** closes the microphone; the hotkey resumes.
+- [ ] **Command word.** Voice commands tab: tick "Only obey commands that
+      start with", use "computer". Plain "scratch that" should now be typed
+      as words; "computer scratch that" should delete. Untick afterwards if
+      you prefer it off.
+- [ ] **Turning it off.** Left-click the tray icon: it goes grey and the
+      hotkey does nothing. Click again to turn it back on.
+
+## 3. Words, shortcuts and punctuation (15 minutes)
+
+- [ ] **Shortcut phrase.** Add one on the Shortcuts tab, then say it alone
+      and also in the middle of a sentence. The full text replaces it both
+      times, and "scratch that" removes the whole expansion in one go.
+- [ ] **"Correct that".** After a phrase comes out wrong, say it. A box opens
+      with the phrase; fix it, press Enter, and the text in Notepad is
+      replaced. The "remember this" box should start unticked.
+- [ ] **"Add word".** Say it, teach a name, then dictate a sentence using
+      that name.
+- [ ] **Pronunciation rule.** Vocabulary tab: add one (for example "e m d r"
+      → "EMDR") and dictate it.
+- [ ] **Spoken only punctuation.** General tab > Punctuation > Spoken only.
+      Say "hello comma how are you question mark new line". Expect
+      `Hello, how are you?` and a new line, with nothing added on its own.
+- [ ] **"Both" punctuation.** Choose "Automatic, and spoken words too" and
+      say the same thing. Spoken marks are obeyed and the rest is punctuated
+      for you, without doubled marks such as `,,` or `?.`.
+- [ ] **Literal word.** In either of those modes say "word comma". It should
+      type the word "comma".
+
+## 4. Macros (10 minutes)
+
+- [ ] **Create one.** Tray > Macros… > add a macro with an Open step
+      (`notepad`), a Wait step (1 second) and a Type text step. Saving asks
+      for the macro passphrase, and the very first save asks Windows for
+      administrator approval once.
+- [ ] **Run it by voice.** Say its phrase on its own. Dictating and running
+      macros should never ask for the passphrase.
+- [ ] **Open a web page.** A macro with one Open step holding a web address
+      opens it in your browser.
+- [ ] **Tamper check.** Exit the app, open `%APPDATA%\Dictation\macros.json`
+      in Notepad, change one letter, save, and start the app. It should warn
+      you and refuse to run any macro. Put the letter back and restart: the
+      macros work again.
+
+## 5. The server, between two computers (an evening)
+
+On the 5080 PC (see "Dictation server" in the README):
+
+- [ ] `python -m dictation_server add-user yourname` accepts a password.
+- [ ] `python -m dictation_server serve` loads the model and prints a
+      security code. Allow it through the firewall on private networks.
+
+On a second computer with the networked edition installed:
+
+- [ ] **Sign in.** Settings > Server > Sign in this device…. The security
+      code shown matches the one the server printed.
+- [ ] **Dictate.** Text appears about as quickly as on the 5080 PC itself.
+- [ ] **Shared settings.** Add a shortcut on one computer and Save. Exit and
+      restart the app on the other: the shortcut works there too.
+- [ ] **Macro catalog.** "Share to server" on one computer, "Server
+      catalog…" on the other. The imported macro still needs Save and that
+      computer's passphrase.
+- [ ] **Server off, no fallback.** Stop the server (Ctrl+C). Dictating shows
+      an error and types nothing. Start the server: it works again without
+      restarting the app.
+- [ ] **Server off, with fallback.** Tick the fallback box on the Server
+      tab, stop the server, and dictate. After a few seconds a notification
+      says this computer's own model is in use and the text appears. If that
+      computer has no NVIDIA card and is set to Whisper, a second
+      notification should say it is running on the processor.
+- [ ] **Server back.** Start the server. Within about a minute a
+      notification says it is back.
+- [ ] **Hardware detection on the second computer.** Advanced tab > Detect.
+      On a computer without an NVIDIA card it should suggest Parakeet on the
+      processor; press "Use the suggested settings", Save, and repeat the
+      fallback test. It should now be quick.
+- [ ] **Revoke.** On the server, `python -m dictation_server devices`, then
+      `revoke` the second computer. It can no longer dictate until it signs
+      in again.
+
+## 6. Linux on the Ubuntu VM (an evening)
+
+- [ ] **Setup.** `bash linux/setup.sh` finishes without errors. Log out and
+      back in.
+- [ ] **Sign in** with `.venv/bin/python -m dictation --sign-in ADDRESS`.
+- [ ] **Start it** from the applications menu. An icon appears in the top bar.
+- [ ] **Check this computer.** Settings > Troubleshooting. Use **Copy
+      results** and send them to me whatever they say.
+- [ ] **Test typing in 3 seconds** into the text editor, then into a terminal.
+- [ ] **Dictate** with the hotkey into the text editor.
+- [ ] **Accents and symbols.** Dictate something that produces an accented
+      letter or a dash. If it comes out wrong, try "Typing, but pasting
+      unusual characters" on the Troubleshooting tab.
+- [ ] **The GNOME permission routes.** Try "GNOME remote-control permission"
+      for keys and "GNOME shortcut permission" for the hotkey. GNOME should
+      ask you to allow each once. These have only ever run against a
+      stand-in, so they are the likeliest to need fixing.
+- [ ] **"Correct that" box.** Does it open in front, or behind the window?
+- [ ] **Start at login** from the tray menu, then log out and in.
+
+## 7. Later, when the dedicated server arrives
+
+- [ ] `bash linux/setup-server.sh` on Ubuntu with the NVIDIA driver working.
+- [ ] The service starts at boot and survives a restart.
+- [ ] Every device signs in to the new address and checks the new security code.
+
+## What I checked from my side
+
+So you know what is already covered: 119 automated tests, both Windows
+editions built and self-tested on GitHub for every change, the real Whisper
+and Parakeet models run on a processor, a real server and client talking over
+an encrypted connection on one machine, and typing and hotkeys on a simulated
+X11 desktop. No graphics card, no real GNOME desktop and no second computer
+were available to me.

@@ -113,6 +113,11 @@ Add to it whenever something is decided.
   Files so changing the program needs administrator approval. Settings and
   macros stay in your user folder, so reinstalling or updating keeps them.
 
+**Hardware and testing**
+- Hardware detection only suggests; it never changes settings by itself. You
+  press "Use the suggested settings" and then Save.
+- The checks that need a person are listed in `TEST-DRIVE.md`; tick them there.
+
 ## Done
 
 - [x] Milestone 1: hotkey → record → transcribe on the GPU → type into the active window
@@ -242,6 +247,8 @@ For Ubuntu with GNOME on Wayland, using the dictation server for speech.
 - [x] NVIDIA Parakeet as an alternative engine (Settings > Advanced > Engine)
 - [x] Speed test: `python -m dictation --benchmark` times Whisper and Parakeet
       on the computer it runs on and says what hardware each really used
+- [x] Hardware detection: a button on the Advanced tab suggests the engine
+      for each computer; notifications when speech ends up on the processor
 - [ ] Parakeet on a graphics card: the code path and install steps are written
       (README, "Comparing the engines on your computer") but have never run on
       a real card. Run the speed test on the RTX 5080 to find out.

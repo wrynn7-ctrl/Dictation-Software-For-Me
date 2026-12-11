@@ -130,6 +130,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--benchmark", nargs="?", const="", metavar="RECORDING",
                         help="time Whisper and Parakeet on this computer, using a .wav file or 10 seconds "
                              "from the microphone, and exit")
+    parser.add_argument("--hardware", action="store_true",
+                        help="show this computer's graphics card and processor and the speech settings that suit it")
     args = parser.parse_args(argv)
 
     if args.self_test:
@@ -158,6 +160,12 @@ def main(argv: list[str] | None = None) -> int:
     path = args.config or config_mod.default_path()
     if args.sign_in:
         return _sign_in(args.sign_in, path)
+    if args.hardware:
+        from . import hardware
+
+        cfg = config_mod.load(path)
+        print(hardware.describe(found := hardware.detect(), hardware.recommend(found, cfg.language)))
+        return 0
     if args.benchmark is not None:
         return _benchmark(args.benchmark, path)
     log_path = _redirect_output_to_log(path) if sys.stdout is None else None
