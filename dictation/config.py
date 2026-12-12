@@ -63,6 +63,10 @@ class Config:
     linux_text: str = "keys"  # "keys", "keys+paste" or "paste"
     linux_paste_keys: str = "ctrl+v"  # or "ctrl+shift+v", "shift+insert"
     linux_hotkey: str = "devices"  # "devices", "x11", "portal" or "command"
+    # How Dictation's own windows are shown on a Wayland desktop. "x11" (compatibility mode)
+    # lets the status window stay on top and where it was put; "auto" uses it only when
+    # the status window is switched on. Takes effect the next time the app starts.
+    linux_windows: str = "auto"  # "auto", "wayland" or "x11"
     # Dictation server: when on, speech is sent to it instead of this computer's GPU.
     server_enabled: bool = False
     server_url: str = ""
@@ -86,7 +90,8 @@ class Config:
         for name, allowed in (("linux_keys", ("uinput", "portal", "xdotool")),
                               ("linux_text", ("keys", "keys+paste", "paste")),
                               ("linux_paste_keys", ("ctrl+v", "ctrl+shift+v", "shift+insert")),
-                              ("linux_hotkey", ("devices", "x11", "portal", "command"))):
+                              ("linux_hotkey", ("devices", "x11", "portal", "command")),
+                              ("linux_windows", ("auto", "wayland", "x11"))):
             if getattr(self, name) not in allowed:
                 raise ValueError(f"{name} must be one of {', '.join(allowed)}, not {getattr(self, name)!r}")
         if self.engine not in ("whisper", "parakeet-v2", "parakeet-v3"):

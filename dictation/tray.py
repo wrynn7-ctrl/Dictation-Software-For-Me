@@ -211,6 +211,17 @@ class Tray(QObject):
     def set_status_window(self, shown: bool) -> None:
         self._save_fields(status_window=bool(shown))
         self._use_status_window(self.cfg)
+        self._warn_if_wayland(self.cfg)
+
+    def _warn_if_wayland(self, cfg: Config) -> None:
+        """On Wayland the status window only behaves once the app has restarted in X11 compatibility mode."""
+        if cfg.status_window and QApplication.platformName().startswith("wayland"):
+            if cfg.linux_windows == "wayland":
+                self.show_notice("On this desktop the status window cannot stay on top or keep its place. "
+                                 "Settings > Troubleshooting > \"Show Dictation's windows using\" can fix that.")
+            else:
+                self.show_notice("Exit and start Dictation again so the status window can stay on top "
+                                 "and keep its place.")
 
     def _status_window_moved(self, x: int, y: int) -> None:
         self._save_fields(status_window_pos=[x, y])
@@ -266,6 +277,8 @@ class Tray(QObject):
         self.cfg = cfg
         self.mode_actions[cfg.mode].setChecked(True)
         self._use_status_window(cfg)
+        if cfg.status_window and (not old.status_window or cfg.linux_windows != old.linux_windows):
+            self._warn_if_wayland(cfg)
         self.controller.apply_config(cfg)
         if cfg.server_enabled and edition.NETWORKED:
             from . import remote
@@ -431,6 +444,7 @@ class Tray(QObject):
 
 
 def run(cfg: Config, config_path: Path, log_path: Path | None) -> int:
+    desktop.use_qt_platform(cfg)
     app = QApplication(sys.argv[:1])
     app.setQuitOnLastWindowClosed(False)
     if desktop.already_running(config_path.parent):

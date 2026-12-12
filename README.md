@@ -510,6 +510,7 @@ The choices:
 | Press keys using | **Virtual keyboard** (default; US layout; needs the `input` group). **GNOME remote-control permission** (any layout; GNOME asks you to allow it once; no `input` group needed). **xdotool** (X11 sessions only). |
 | Enter text by | **Typing each key** (default). **Typing, but pasting unusual characters** (accents, curly quotes, dashes go through the clipboard). **Pasting everything** (fastest, any character). |
 | Paste with | **Ctrl+V** (most programs), **Ctrl+Shift+V** (terminals), **Shift+Insert** (works in both). |
+| Show Dictation's windows using | **Automatic** (default): X11 compatibility when the status window is on, otherwise Wayland. **Wayland**. **X11 compatibility**. Takes effect at the next start. |
 | Get the hotkey from | **Keyboard devices** (default on Wayland; needs the `input` group). **X11 shortcut** (default on X11; hides the hotkey from other programs). **GNOME shortcut permission** (recent GNOME only; hides the hotkey from other programs). **A command** (you bind a key yourself, below). |
 
 Pasting briefly replaces your clipboard and then puts back what was there,
@@ -526,6 +527,14 @@ so hold-to-talk is not available with this method.
 
 With "GNOME remote-control permission" for keys and either of the last two
 hotkey methods, the app does not need the `input` group at all.
+
+**The status window on Wayland.** A Wayland desktop does not let an app
+place its own windows or keep one on top, so the status window is shown
+through X11 compatibility (XWayland), which does. With the default
+"Automatic" this happens by itself: switch the status window on, then exit
+and start Dictation again. The app's other windows may look slightly less
+sharp on a scaled display while it is in this mode. If the X11 route cannot
+load, the app starts on Wayland as before rather than failing.
 
 How it differs from Windows:
 

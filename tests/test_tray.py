@@ -331,3 +331,28 @@ def test_new_general_settings(app):
     cfg = dialog.new_config()
     assert (cfg.status_window, cfg.short_phrase_stop, cfg.typing_delay_enabled, cfg.typing_delay_ms, cfg.mode) == (
         True, False, True, 25, "pause")
+
+
+def test_status_window_on_wayland_asks_for_a_restart(app, tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    path = tmp_path / "config.json"
+    t = tray.Tray(config.load(path), path, None, controller_factory=FakeController)
+    notices = []
+    monkeypatch.setattr(t, "show_notice", notices.append)
+    t.set_status_window(True)
+    assert notices == []  # not Wayland here: it simply works
+    t.set_status_window(False)
+
+    monkeypatch.setattr(tray.QApplication, "platformName", staticmethod(lambda: "wayland"))
+    t.set_status_window(True)
+    assert len(notices) == 1 and "start Dictation again" in notices[0]
+    t.apply_settings(replace(t.cfg, linux_windows="wayland"))
+    assert len(notices) == 2 and "Troubleshooting" in notices[1]
+    t.apply_settings(replace(t.cfg, beep=False))  # an unrelated change does not nag again
+    assert len(notices) == 2
+    t.exit()
+
+    dialog = settings.SettingsDialog(config.Config(), microphones=lambda: [])
+    dialog.linux_windows.setCurrentIndex(dialog.linux_windows.findData("x11"))
+    assert dialog.new_config().linux_windows == "x11"

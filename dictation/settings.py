@@ -574,12 +574,20 @@ class SettingsDialog(QDialog):
             ("X11 shortcut (X11 sessions only)", "x11"),
             ("GNOME shortcut permission (recent GNOME)", "portal"),
             ("A command: bind \"dictation --toggle\" to a key yourself", "command")], cfg.linux_hotkey)
+        self.linux_windows = _combo([
+            ("Automatic (X11 compatibility when the status window is on)", "auto"),
+            ("Wayland", "wayland"),
+            ("X11 compatibility (status window stays on top)", "x11")], cfg.linux_windows)
+        self.linux_windows.setToolTip("Takes effect the next time Dictation starts. On a Wayland desktop only X11 "
+                                      "compatibility lets the status window stay on top and where you put it; "
+                                      "the app's other windows may look slightly less sharp.")
         self.linux_box = QGroupBox("How Dictation presses keys on Linux")
         form = QFormLayout(self.linux_box)
         form.addRow("Press keys using", self.linux_keys)
         form.addRow("Enter text by", self.linux_text)
         form.addRow("Paste with", self.linux_paste_keys)
         form.addRow("Get the hotkey from", self.linux_hotkey)
+        form.addRow("Show Dictation's windows using", self.linux_windows)
         hint = QLabel(
             "If text does not appear or comes out wrong, try another combination, then press "
             "\"Test typing\". Unusual characters are accents, curly quotes and long dashes. "
@@ -615,7 +623,8 @@ class SettingsDialog(QDialog):
 
     def _linux_choices(self) -> dict:
         return {"linux_keys": self.linux_keys.currentData(), "linux_text": self.linux_text.currentData(),
-                "linux_paste_keys": self.linux_paste_keys.currentData(), "linux_hotkey": self.linux_hotkey.currentData()}
+                "linux_paste_keys": self.linux_paste_keys.currentData(), "linux_hotkey": self.linux_hotkey.currentData(),
+                "linux_windows": self.linux_windows.currentData()}
 
     def _run_checks(self) -> None:
         from . import diagnose

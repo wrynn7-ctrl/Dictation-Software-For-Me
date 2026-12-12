@@ -126,6 +126,9 @@ Add to it whenever something is decided.
 - Typing delay: off by default, 10 ms per character when switched on.
 - Short phrases keep their full stop by default and always keep their capital.
 - Press-once is a fourth hotkey mode; continuous remains the one in daily use.
+- Status window on Ubuntu: shown through X11 compatibility (XWayland), chosen
+  automatically when the status window is on; text beside the tray icon is
+  the fallback idea if that proves unreliable on the real desktop.
 
 ## Done
 
@@ -238,6 +241,11 @@ For Ubuntu with GNOME on Wayland, using the dictation server for speech.
       xdotool for typing, chosen automatically on a first start under X11;
       setup script handles apt, dnf, pacman and zypper. Tested here on a
       real X11 test display.
+- [x] Status window on Wayland via X11 compatibility. Tried here against
+      GNOME's own window manager: in its X11 mode the box stayed on top, kept
+      its place, could be dragged and never took the keyboard; on a headless
+      Wayland session it started in X11 compatibility, kept its place and left
+      the Wayland window active. Not yet seen on a real Ubuntu desktop.
 - [ ] First real run of the app on Ubuntu
 - [ ] Try each typing and hotkey method on real GNOME; the GNOME-permission
       ones were only tested against a stand-in desktop service

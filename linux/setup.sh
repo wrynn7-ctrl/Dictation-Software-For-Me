@@ -10,14 +10,17 @@ echo "== Installing system packages =="
 # xdotool and xclip serve X11 sessions; wl-clipboard serves Wayland ones.
 if command -v apt-get >/dev/null; then
     sudo apt-get update
-    sudo apt-get install -y python3-venv libportaudio2 libxcb-cursor0 wl-clipboard xclip xdotool
+    sudo apt-get install -y python3-venv libportaudio2 libxcb-cursor0 wl-clipboard xclip xdotool \
+        libxcb-icccm4 libxcb-keysyms1 libxcb-image0 libxcb-render-util0 libxcb-shape0 libxcb-xkb1 libxkbcommon-x11-0
     # Shows tray icons in GNOME's top bar; already present on standard Ubuntu.
     sudo apt-get install -y gnome-shell-extension-appindicator || true
 elif command -v dnf >/dev/null; then
-    sudo dnf install -y python3 portaudio xcb-util-cursor wl-clipboard xclip xdotool
+    sudo dnf install -y python3 portaudio xcb-util-cursor wl-clipboard xclip xdotool \
+        xcb-util-wm xcb-util-keysyms xcb-util-image xcb-util-renderutil libxkbcommon-x11
     sudo dnf install -y gnome-shell-extension-appindicator || true
 elif command -v pacman >/dev/null; then
-    sudo pacman -S --needed --noconfirm python portaudio xcb-util-cursor wl-clipboard xclip xdotool
+    sudo pacman -S --needed --noconfirm python portaudio xcb-util-cursor wl-clipboard xclip xdotool \
+        xcb-util-wm xcb-util-keysyms xcb-util-image xcb-util-renderutil libxkbcommon-x11
 elif command -v zypper >/dev/null; then
     sudo zypper install -y python3 portaudio xcb-util-cursor wl-clipboard xclip xdotool
 else

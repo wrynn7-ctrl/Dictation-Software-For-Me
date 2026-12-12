@@ -638,3 +638,27 @@ def test_x11_is_chosen_on_first_start(tmp_path, monkeypatch):
     assert (cfg.linux_keys, cfg.linux_hotkey) == ("uinput", "devices")
     monkeypatch.setenv("XDG_SESSION_TYPE", "x11")
     assert config.load(tmp_path / "wayland" / "config.json").linux_keys == "uinput"  # an existing choice is kept
+
+
+def test_x11_compatibility_is_chosen_for_the_status_window():
+    from dataclasses import replace
+
+    from dictation import config, desktop, diagnose
+
+    wayland = {"XDG_SESSION_TYPE": "wayland", "WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"}
+    off, on = config.Config(), replace(config.Config(), status_window=True)
+    assert desktop.qt_platform(off, wayland, "linux") is None  # nothing needs it
+    assert desktop.qt_platform(on, wayland, "linux") == "xcb;wayland"  # with Wayland as the fallback
+    assert desktop.qt_platform(replace(off, linux_windows="x11"), wayland, "linux") == "xcb;wayland"
+    assert desktop.qt_platform(replace(on, linux_windows="wayland"), wayland, "linux") is None
+    assert desktop.qt_platform(on, {"XDG_SESSION_TYPE": "x11", "DISPLAY": ":0"}, "linux") is None  # already X11
+    assert desktop.qt_platform(on, {"XDG_SESSION_TYPE": "wayland"}, "linux") is None  # no XWayland to use
+    assert desktop.qt_platform(on, {**wayland, "QT_QPA_PLATFORM": "wayland"}, "linux") is None  # the user's own choice
+    assert desktop.qt_platform(on, wayland, "win32") is None
+    with pytest.raises(ValueError):
+        replace(off, linux_windows="mir").validate()
+
+    assert diagnose._status_window(on, "xcb")[0] == diagnose.OK
+    status, _, advice = diagnose._status_window(on, "wayland")
+    assert status == diagnose.WARN and ("start Dictation again" in advice or "XWayland" in advice)
+    assert "Choose Automatic" in diagnose._status_window(replace(on, linux_windows="wayland"), "wayland")[2]

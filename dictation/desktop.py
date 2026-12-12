@@ -50,3 +50,26 @@ def beep(freq: int) -> None:
     t = np.arange(int(rate * 0.06)) / rate
     fade = np.minimum(1, np.minimum(t, t[-1] - t) / 0.005)  # avoids a click at each end
     sd.play((0.2 * np.sin(2 * np.pi * freq * t) * fade).astype(np.float32), rate)
+
+
+def qt_platform(cfg, env=None, platform: str = sys.platform) -> str | None:
+    """What QT_QPA_PLATFORM should be set to before the app's windows are created, or None to leave it.
+
+    On a Wayland desktop an app may not place its windows or keep one on top, so the
+    status window cannot work. Windows shown through X11 compatibility (XWayland) can.
+    """
+    env = os.environ if env is None else env
+    if platform != "linux" or env.get("QT_QPA_PLATFORM"):  # not Linux, or the user chose already
+        return None
+    wayland = env.get("XDG_SESSION_TYPE") == "wayland" or bool(env.get("WAYLAND_DISPLAY"))
+    if not wayland or not env.get("DISPLAY"):  # nothing to work around, or no X11 compatibility here
+        return None
+    if cfg.linux_windows == "x11" or (cfg.linux_windows == "auto" and cfg.status_window):
+        return "xcb;wayland"  # falls back to Wayland if the X11 plugin cannot load
+    return None
+
+
+def use_qt_platform(cfg) -> None:
+    choice = qt_platform(cfg)
+    if choice:
+        os.environ["QT_QPA_PLATFORM"] = choice

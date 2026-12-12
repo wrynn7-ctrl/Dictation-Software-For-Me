@@ -60,6 +60,25 @@ def _hardware(cfg, detect=None) -> Result:
                               "see \"Detect this computer's hardware\" on the Advanced tab.")
 
 
+def _status_window(cfg, platform_name: str | None = None) -> Result:
+    if platform_name is None:
+        try:
+            from PySide6.QtGui import QGuiApplication
+
+            platform_name = QGuiApplication.platformName()
+        except Exception:
+            platform_name = ""
+    if not platform_name.startswith("wayland"):
+        return OK, "Status window", "Can stay on top and where you put it"
+    if cfg.linux_windows == "wayland":
+        return WARN, "Status window", ("Cannot stay on top or keep its place while Dictation's windows use Wayland. "
+                                       "Choose Automatic or X11 compatibility above, save, and restart Dictation.")
+    if not os.environ.get("DISPLAY"):
+        return WARN, "Status window", "This desktop has no X11 compatibility (XWayland), so it cannot stay on top."
+    return WARN, "Status window", ("Exit and start Dictation again; it will then use X11 compatibility. If this "
+                                   "message is still here afterwards, run linux/setup.sh again to install what that needs.")
+
+
 def _linux(cfg) -> list[Result]:
     import grp
 
@@ -129,6 +148,9 @@ def _linux(cfg) -> list[Result]:
     if session == "x11" and (cfg.linux_keys, cfg.linux_hotkey) == ("uinput", "devices"):
         results.append((INFO, "Suggestion", "This is an X11 session: \"xdotool\" for keys and \"X11 shortcut\" for "
                         "the hotkey type any character, hide the hotkey from other programs and need no 'input' group."))
+
+    if cfg.status_window:
+        results.append(_status_window(cfg))
 
     tool = "wl-copy" if os.environ.get("WAYLAND_DISPLAY") else "xclip"
     package = "wl-clipboard" if tool == "wl-copy" else "xclip"

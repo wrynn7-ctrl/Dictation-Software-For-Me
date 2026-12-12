@@ -163,6 +163,11 @@ On a second computer with the networked edition installed:
       ask you to allow each once. These have only ever run against a
       stand-in, so they are the likeliest to need fixing.
 - [ ] **"Correct that" box.** Does it open in front, or behind the window?
+- [ ] **Status window.** Tick "Show status window" in the tray menu. A
+      notification asks you to exit and start Dictation again; do that. The
+      box should then stay on top of other windows, stay where you drag it,
+      and typing should keep going into the text editor while it shows.
+      Tell me if the settings window looks blurry enough to bother you.
 - [ ] **Start at login** from the tray menu, then log out and in.
 
 ## 7. Later, when the dedicated server arrives
