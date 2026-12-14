@@ -25,7 +25,7 @@ class StatusWindow(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setToolTip("Drag to move. Double-click to hide (the tray menu shows it again).")
-        self.setFixedSize(150, 34)
+        self.setFixedSize(176, 42)
         self._colors, self._state, self._text = colors, "off", ""
         self._grab: QPoint | None = None
         self._dragged = False
@@ -59,15 +59,24 @@ class StatusWindow(QWidget):
         QTimer.singleShot(ms, lambda: self.show_state(self._state) if self._state == state else None)
 
     def paintEvent(self, event) -> None:
+        colour = QColor(self._colors.get(self._state, "#7a7a7a"))
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        # A white rim and then a rim in the state's colour, so the box stands out on any wallpaper.
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(32, 32, 32, 225))
-        painter.drawRoundedRect(self.rect(), 8, 8)
-        painter.setBrush(QColor(self._colors.get(self._state, "#7a7a7a")))
-        painter.drawEllipse(11, 11, 12, 12)
+        painter.setBrush(QColor("white"))
+        painter.drawRoundedRect(self.rect(), 9, 9)
+        painter.setBrush(colour)
+        painter.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 8, 8)
+        painter.setBrush(QColor(28, 28, 28))
+        painter.drawRoundedRect(self.rect().adjusted(4, 4, -4, -4), 6, 6)
+        painter.setBrush(colour)
+        painter.drawEllipse(14, self.height() // 2 - 7, 14, 14)
+        font = painter.font()
+        font.setBold(True)
+        painter.setFont(font)
         painter.setPen(QColor("white"))
-        painter.drawText(self.rect().adjusted(32, 0, -8, 0),
+        painter.drawText(self.rect().adjusted(38, 0, -10, 0),
                          Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, self._text)
 
     # -- dragging -----------------------------------------------------------------
