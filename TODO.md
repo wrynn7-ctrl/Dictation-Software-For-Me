@@ -233,6 +233,7 @@ For Ubuntu with GNOME on Wayland, using the dictation server for speech.
 - [x] One-time setup script for the app (`linux/setup.sh`)
 - [x] Linux server: setup script, runs as a service at boot (`linux/setup-server.sh`)
 - [x] Linux server without an NVIDIA card: `bash linux/setup-server.sh --cpu` (Parakeet on the processor)
+- [x] Confirmed on the Ubuntu VM: the `--cpu` setup script runs to the end
 - [x] Other ways to type, chosen in Settings > Troubleshooting: GNOME's
       remote-control permission, clipboard paste, xdotool (X11)
 - [x] Other ways to get the hotkey: GNOME's shortcut permission, or a command

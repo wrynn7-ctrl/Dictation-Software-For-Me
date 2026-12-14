@@ -145,6 +145,17 @@ On a second computer with the networked edition installed:
       `revoke` the second computer. It can no longer dictate until it signs
       in again.
 
+## 5b. The server on the Ubuntu VM (processor only)
+
+- [x] `bash linux/setup-server.sh --cpu` finishes without errors.
+- [ ] `.venv/bin/python -m dictation_server add-user YOURNAME` accepts a password.
+- [ ] `sudo systemctl enable --now dictation-server`, then
+      `systemctl status dictation-server` says "active (running)".
+- [ ] `.venv/bin/python -m dictation_server code` prints the security code.
+- [ ] A Windows PC with the networked edition signs in to the VM's address
+      and dictates through it.
+- [ ] Restart the VM: the server is running again without you starting it.
+
 ## 6. Linux on the Ubuntu VM (an evening)
 
 - [ ] **Setup.** `bash linux/setup.sh` finishes without errors. Log out and
