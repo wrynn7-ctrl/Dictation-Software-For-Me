@@ -133,6 +133,17 @@ Add to it whenever something is decided.
   for the server outage never appeared on the real PC.
 - The full stop Parakeet adds at each pause is left as it is; worked around by hand.
 
+**Dedicated server (planned; not bought yet)**
+- One machine will host three projects: this dictation server, a telehealth
+  server and a web server. Each has its own repository.
+- The dictation server runs on the host itself so it has direct use of the
+  graphics card, probably an RTX 5060 Ti. It is not exposed to the internet.
+- The telehealth server's safeguards (security, HIPAA, access logs and the
+  rest) were worked out over about three weeks in a separate conversation, and
+  it keeps no client information. Do not re-raise those topics here.
+- Idea under consideration: a separate "server setup" session with the three
+  repositories attached for reading only, to guide setting the machine up.
+
 ## Done
 
 - [x] Milestone 1: hotkey → record → transcribe on the GPU → type into the active window
