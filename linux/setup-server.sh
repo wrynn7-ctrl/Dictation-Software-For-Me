@@ -1,13 +1,27 @@
 #!/usr/bin/env bash
-# One-time setup for the dictation SERVER on Ubuntu with an NVIDIA card.
-# Run from the project folder:   bash linux/setup-server.sh
-# Needs the NVIDIA driver already installed (check that 'nvidia-smi' works).
+# One-time setup for the dictation SERVER on Ubuntu.
+# Run from the project folder:
+#     bash linux/setup-server.sh          with an NVIDIA card (driver installed; 'nvidia-smi' works)
+#     bash linux/setup-server.sh --cpu    without one, e.g. in a virtual machine: Parakeet on the processor
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if ! command -v nvidia-smi >/dev/null || ! nvidia-smi >/dev/null 2>&1; then
-    echo "nvidia-smi does not work, so the NVIDIA driver is missing or not loaded."
-    echo "Install it first:  sudo ubuntu-drivers install   (then restart)"
+CPU=no
+if [ "${1:-}" = "--cpu" ]; then
+    CPU=yes
+elif [ -n "${1:-}" ]; then
+    echo "Unknown option: $1   (the only option is --cpu)"
+    exit 1
+fi
+
+if [ "$CPU" = no ] && { ! command -v nvidia-smi >/dev/null || ! nvidia-smi >/dev/null 2>&1; }; then
+    echo "nvidia-smi does not work, so no NVIDIA card can be used here."
+    echo
+    echo "  * A real machine with an NVIDIA card: install the driver, restart, and run this again:"
+    echo "        sudo ubuntu-drivers install"
+    echo "  * A virtual machine, or a machine with no NVIDIA card: run the server on the processor"
+    echo "    instead (the Parakeet engine, English, about a second per sentence):"
+    echo "        bash linux/setup-server.sh --cpu"
     exit 1
 fi
 
@@ -15,7 +29,13 @@ sudo apt-get update
 sudo apt-get install -y python3-venv
 python3 -m venv .venv
 .venv/bin/pip install --upgrade pip
-.venv/bin/pip install faster-whisper numpy cryptography -r requirements-gpu-linux.txt
+if [ "$CPU" = yes ]; then
+    .venv/bin/pip install faster-whisper numpy cryptography "onnx-asr[hub]>=0.13"
+    SERVE="serve --engine parakeet-v2 --device cpu"
+else
+    .venv/bin/pip install faster-whisper numpy cryptography -r requirements-gpu-linux.txt
+    SERVE="serve"
+fi
 
 echo "== Installing the service (starts the server whenever this machine starts) =="
 sudo tee /etc/systemd/system/dictation-server.service >/dev/null <<UNIT
@@ -27,7 +47,7 @@ Wants=network-online.target
 [Service]
 User=$USER
 WorkingDirectory=$PWD
-ExecStart=$PWD/.venv/bin/python -m dictation_server serve
+ExecStart=$PWD/.venv/bin/python -m dictation_server $SERVE
 Environment=PYTHONUNBUFFERED=1
 Restart=on-failure
 RestartSec=5

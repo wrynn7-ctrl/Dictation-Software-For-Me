@@ -560,7 +560,16 @@ On an Ubuntu machine with an NVIDIA card and its driver installed
 bash linux/setup-server.sh
 ```
 
-It installs the server and registers it as a service. Then, as the script
+On a machine with no NVIDIA card, or in a virtual machine (which cannot see
+the host's card), run it with `--cpu` instead. The server then uses the
+Parakeet engine on the processor: English only, about a second per sentence,
+and the Vocabulary word list is not used.
+
+```bash
+bash linux/setup-server.sh --cpu
+```
+
+Either way it installs the server and registers it as a service. Then, as the script
 says at the end: create your account, enable the service, and read its
 security code with `.venv/bin/python -m dictation_server code`.
 
