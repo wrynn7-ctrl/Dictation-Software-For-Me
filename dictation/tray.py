@@ -212,6 +212,8 @@ class Tray(QObject):
     def set_status_window(self, shown: bool) -> None:
         self._save_fields(status_window=bool(shown))
         self._use_status_window(self.cfg)
+        if self.status_window is not None:
+            self.status_window.preview()  # otherwise nothing shows until the next dictation
         self._warn_if_wayland(self.cfg)
 
     def _warn_if_wayland(self, cfg: Config) -> None:

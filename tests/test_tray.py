@@ -298,6 +298,8 @@ def test_status_window_follows_state_and_can_be_toggled(app, tmp_path):
     assert window.isVisible() and window._text == "Loading…"
     t.show_state(ctl.READY)
     assert not window.isVisible()  # out of the way while nothing is happening
+    window.preview(ms=10_000)  # as when it is switched on while idle
+    assert window.isVisible() and window._text == "Status window"
     t.show_state(ctl.RECORDING)
     assert window.isVisible() and window._text == "Listening"
     t.show_state(ctl.SLEEPING)

@@ -48,6 +48,16 @@ class StatusWindow(QWidget):
         else:
             self.hide()
 
+    def preview(self, text: str = "Status window", ms: int = 5000) -> None:
+        """Show briefly while nothing is happening, so switching it on is seen to work and it can be dragged."""
+        if self._state in SHOWN_IN:
+            return
+        state = self._state
+        self._text = text
+        self.update()
+        self.show()
+        QTimer.singleShot(ms, lambda: self.show_state(self._state) if self._state == state else None)
+
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
