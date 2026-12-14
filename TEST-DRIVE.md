@@ -158,14 +158,14 @@ On a second computer with the networked edition installed:
 
 ## 6. Linux on the Ubuntu VM (an evening)
 
-- [ ] **Setup.** `bash linux/setup.sh` finishes without errors. Log out and
+- [x] **Setup.** `bash linux/setup.sh` finishes without errors. Log out and
       back in.
 - [ ] **Sign in** with `.venv/bin/python -m dictation --sign-in ADDRESS`.
-- [ ] **Start it** from the applications menu. An icon appears in the top bar.
+- [x] **Start it** from the applications menu. An icon appears in the top bar.
 - [ ] **Check this computer.** Settings > Troubleshooting. Use **Copy
       results** and send them to me whatever they say.
 - [ ] **Test typing in 3 seconds** into the text editor, then into a terminal.
-- [ ] **Dictate** with the hotkey into the text editor.
+- [x] **Dictate** with the hotkey into the text editor.
 - [ ] **Accents and symbols.** Dictate something that produces an accented
       letter or a dash. If it comes out wrong, try "Typing, but pasting
       unusual characters" on the Troubleshooting tab.

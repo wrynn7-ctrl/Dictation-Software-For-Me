@@ -222,7 +222,7 @@ is asked for only when adding or editing macros, never to start or dictate.
 - [ ] The speech model is still downloaded on first run (about 1.6 GB); it
       could be put inside the installer instead
 
-## Milestone 9: Linux (built; not yet run on a real Linux desktop)
+## Milestone 9: Linux (running on the Ubuntu VM; the finer points still to check)
 
 For Ubuntu with GNOME on Wayland, using the dictation server for speech.
 
@@ -248,7 +248,8 @@ For Ubuntu with GNOME on Wayland, using the dictation server for speech.
       its place, could be dragged and never took the keyboard; on a headless
       Wayland session it started in X11 compatibility, kept its place and left
       the Wayland window active. Not yet seen on a real Ubuntu desktop.
-- [ ] First real run of the app on Ubuntu
+- [x] First real run of the app on Ubuntu (the VM): setup script, hotkey from
+      the keyboard devices, and dictation into a window all work
 - [ ] Try each typing and hotkey method on real GNOME; the GNOME-permission
       ones were only tested against a stand-in desktop service
 - [ ] Typing as an input method (like a language keyboard): not built; it
