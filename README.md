@@ -13,6 +13,7 @@ typed into whichever window is active. Transcription runs on your own GPU with
 
 See [Installer](#installer) for building each, [TODO.md](TODO.md) for what is planned, and
 [TEST-DRIVE.md](TEST-DRIVE.md) for the checks still to be done by hand.
+[DEPLOY.md](DEPLOY.md) says what the dictation server needs from the machine it runs on.
 
 ## Setup (Windows, NVIDIA GPU)
 

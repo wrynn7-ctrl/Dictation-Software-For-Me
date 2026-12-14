@@ -141,8 +141,9 @@ Add to it whenever something is decided.
 - The telehealth server's safeguards (security, HIPAA, access logs and the
   rest) were worked out over about three weeks in a separate conversation, and
   it keeps no client information. Do not re-raise those topics here.
-- Idea under consideration: a separate "server setup" session with the three
-  repositories attached for reading only, to guide setting the machine up.
+- A separate "server setup" session will guide setting the machine up, with
+  the three repositories attached for reading only. Each repository carries a
+  `DEPLOY.md` saying what it needs from the machine; this one's is written.
 
 ## Done
 
