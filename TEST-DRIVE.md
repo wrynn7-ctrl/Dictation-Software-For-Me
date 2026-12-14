@@ -151,8 +151,8 @@ On a second computer with the networked edition installed:
 - [x] `.venv/bin/python -m dictation_server add-user YOURNAME` accepts a password.
 - [x] `sudo systemctl enable --now dictation-server`, then
       `systemctl status dictation-server` says "active (running)".
-- [ ] `.venv/bin/python -m dictation_server code` prints the security code.
-- [ ] A Windows PC with the networked edition signs in to the VM's address
+- [x] `.venv/bin/python -m dictation_server code` prints the security code.
+- [x] A Windows PC with the networked edition signs in to the VM's address
       and dictates through it.
 - [ ] Restart the VM: the server is running again without you starting it.
 
