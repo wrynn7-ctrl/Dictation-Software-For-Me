@@ -5,9 +5,9 @@ anywhere; double-click it to hide it (the tray menu brings it back).
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, Qt, Signal
+from PySide6.QtCore import QPoint, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QPainter
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 SHOWN_IN = ("loading", "recording", "transcribing", "sleeping", "error")  # hidden while idle or off
 LABELS = {"loading": "Loading…", "recording": "Listening", "transcribing": "Transcribing…",
@@ -78,3 +78,57 @@ class StatusWindow(QWidget):
 
     def mouseDoubleClickEvent(self, event) -> None:
         self.dismissed.emit()
+
+
+class NoticeWindow(QWidget):
+    """The app's own pop-up for messages that matter (server lost, model loading, errors).
+
+    Windows can swallow ordinary notifications (Do Not Disturb, full-screen programs,
+    notifications switched off for the app), so these are drawn by the app itself.
+    Never takes the keyboard; click it to dismiss it.
+    """
+
+    WIDTH, KEEP = 380, 3  # pixels; how many messages are shown at once
+
+    def __init__(self):
+        super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
+                         | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowDoesNotAcceptFocus
+                         | Qt.WindowType.X11BypassWindowManagerHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        self.setStyleSheet("NoticeWindow { background: #202020; border: 1px solid #d98a00; }"
+                           "QLabel { color: white; }")
+        self._title = QLabel("<b>Dictation</b>&nbsp;&nbsp;<span style='color:#aaaaaa'>(click to close)</span>")
+        self._body = QLabel()
+        self._body.setWordWrap(True)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(14, 10, 14, 12)
+        layout.addWidget(self._title)
+        layout.addWidget(self._body)
+        self.setFixedWidth(self.WIDTH)
+        self.messages: list[str] = []
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.timeout.connect(self.dismiss)
+
+    @staticmethod
+    def seconds_for(message: str) -> int:
+        """Long enough to read: about 15 characters a second, between 8 and 30 seconds."""
+        return max(8, min(30, len(message) // 15 + 4))
+
+    def show_message(self, message: str) -> None:
+        self.messages = (self.messages + [message])[-self.KEEP:]
+        self._body.setText("\n\n".join(self.messages))
+        self.adjustSize()
+        area = QGuiApplication.primaryScreen().availableGeometry()
+        self.move(area.right() - self.width() - 16, area.bottom() - self.height() - 16)
+        self.show()
+        self._timer.start(self.seconds_for(message) * 1000)
+
+    def dismiss(self) -> None:
+        self._timer.stop()
+        self.messages = []
+        self.hide()
+
+    def mousePressEvent(self, event) -> None:
+        self.dismiss()

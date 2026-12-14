@@ -425,6 +425,7 @@ def test_falls_back_to_this_computer_when_the_server_is_down(server):
     engine.client.close()
     assert engine.transcribe(audio) == " local 1600 ['Lyza']"
     assert Local.loaded == 1 and len(notices) == 1 and "cannot be reached" in notices[0]
+    assert "be patient" in notices[0] and "about 30 seconds" in notices[0]  # the model has to load first
     engine.cfg = replace(cfg, vocabulary=["EMDR"])  # a settings change reaches the local model too
     assert engine.transcribe(audio) == " local 1600 ['EMDR']"
     assert Local.loaded == 1 and len(notices) == 1  # loaded once, told once
@@ -441,6 +442,7 @@ def test_falls_back_to_this_computer_when_the_server_is_down(server):
     engine.client.close()
     now[0] += 61
     assert engine.transcribe(audio).startswith(" local") and len(notices) == 3
+    assert "be patient" not in notices[2] and "until it is back" in notices[2]  # already loaded: no wait this time
 
 
 def test_no_fallback_when_off_or_when_the_server_refuses(server):

@@ -274,8 +274,13 @@ class RemoteEngine:
                 if not cfg.server_fallback or 0 < exc.status < 500:
                     raise
                 if not on_local:
-                    self.on_notice("The dictation server cannot be reached. Using this computer's own "
-                                   "speech model until it is back.")
+                    if self._local is None:
+                        self.on_notice("The dictation server cannot be reached. Please be patient: loading this "
+                                       "computer's own speech model, which should take about 30 seconds. "
+                                       "What you just said will be typed when it is ready.")
+                    else:
+                        self.on_notice("The dictation server cannot be reached. Using this computer's own "
+                                       "speech model until it is back.")
                 self._local_until = self._clock() + RETRY_SERVER_AFTER
             else:
                 if on_local:

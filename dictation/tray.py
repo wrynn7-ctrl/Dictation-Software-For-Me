@@ -134,6 +134,7 @@ class Tray(QObject):
         self.status_toggle.triggered.connect(self.set_status_window)
         self.status_window = None
         self._state = ctl.LOADING
+        self.notice_window = None
 
         if sys.platform in ("win32", "linux"):
             self.autostart = self.menu.addAction("Start with Windows" if sys.platform == "win32" else "Start at login")
@@ -239,7 +240,13 @@ class Tray(QObject):
 
     def show_notice(self, message: str) -> None:
         print(message)
-        self.tray.showMessage("Dictation", message, QSystemTrayIcon.MessageIcon.Warning)
+        if self.notice_window is None:
+            from .status_window import NoticeWindow
+
+            self.notice_window = NoticeWindow()
+        self.notice_window.show_message(message)  # the app's own pop-up: Windows cannot hide it
+        if sys.platform != "win32":  # elsewhere the desktop's own notification is shown as well
+            self.tray.showMessage("Dictation", message, QSystemTrayIcon.MessageIcon.Warning)
 
     def set_mode(self, mode: str) -> None:
         self.controller.set_mode(mode)  # updates cfg.mode on the dictation thread
@@ -439,6 +446,9 @@ class Tray(QObject):
 
     def exit(self) -> None:
         self.tray.hide()
+        for window in (self.notice_window, self.status_window):
+            if window is not None:
+                window.close()
         self.controller.quit()
         QApplication.quit()
 

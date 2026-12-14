@@ -46,7 +46,8 @@ Left-click the icon to turn dictation on or off. Right-click for the menu:
 on/off, hotkey mode, start with Windows, settings, macros, open the log, and exit.
 While dictation is off the hotkey is released and the microphone is closed.
 
-Problems are shown as a notification and written to
+Problems are shown in the app's own pop-up in the corner of the screen (so
+Windows' Do Not Disturb cannot hide them; click it to close it) and written to
 `%APPDATA%\Dictation\dictation.log`. The log records timings, never what you said.
 
 To run in a console instead, which prints each phrase as it is transcribed:
@@ -434,8 +435,10 @@ computer's own speech model meanwhile"** on the Server tab. Then:
 - The first phrase after the server disappears waits a few seconds: up to
   four to notice the server is gone, plus loading the local model (and a
   one-off 1.6 GB download if that model has never been used on this computer).
-- A notification says the local model is in use. The server is tried again
-  about once a minute, and another notification says when it is back.
+- A pop-up in the corner of the screen says the server cannot be reached and
+  that the local model is loading (about 30 seconds the first time; what you
+  said is typed when it is ready). The server is tried again about once a
+  minute, and another pop-up says when it is back.
 - If the server answers but refuses this device (signed out there, or the
   clock is badly wrong), the error is shown and the local model is not used.
 

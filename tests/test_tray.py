@@ -356,3 +356,25 @@ def test_status_window_on_wayland_asks_for_a_restart(app, tmp_path, monkeypatch)
     dialog = settings.SettingsDialog(config.Config(), microphones=lambda: [])
     dialog.linux_windows.setCurrentIndex(dialog.linux_windows.findData("x11"))
     assert dialog.new_config().linux_windows == "x11"
+
+
+def test_notices_use_the_apps_own_popup(app, tmp_path):
+    from dictation.status_window import NoticeWindow
+
+    path = tmp_path / "config.json"
+    t = tray.Tray(config.load(path), path, None, controller_factory=FakeController)
+    assert t.notice_window is None
+    t.notice.emit("The dictation server cannot be reached.")  # as the dictation thread reports it
+    app.processEvents()
+    window = t.notice_window
+    assert window.isVisible() and "cannot be reached" in window._body.text()
+    assert window.windowFlags() & Qt.WindowType.WindowDoesNotAcceptFocus  # never takes the keyboard
+    for n in range(4):
+        t.show_notice(f"message {n}")
+    assert window.messages == ["message 1", "message 2", "message 3"]  # the latest few, not an endless pile
+    window.mousePressEvent(None)  # clicked
+    assert not window.isVisible() and window.messages == []
+    t.show_notice("again")
+    assert window.isVisible() and window._body.text() == "again"
+    assert NoticeWindow.seconds_for("short") == 8 and NoticeWindow.seconds_for("x" * 1000) == 30
+    t.exit()

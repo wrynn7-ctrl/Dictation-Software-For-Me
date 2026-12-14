@@ -129,6 +129,9 @@ Add to it whenever something is decided.
 - Status window on Ubuntu: shown through X11 compatibility (XWayland), chosen
   automatically when the status window is on; text beside the tray icon is
   the fallback idea if that proves unreliable on the real desktop.
+- Notices are shown in the app's own pop-up, because the Windows notification
+  for the server outage never appeared on the real PC.
+- The full stop Parakeet adds at each pause is left as it is; worked around by hand.
 
 ## Done
 

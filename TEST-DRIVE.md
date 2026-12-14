@@ -135,6 +135,10 @@ On a second computer with the networked edition installed:
       says this computer's own model is in use and the text appears. If that
       computer has no NVIDIA card and is set to Whisper, a second
       notification should say it is running on the processor.
+- [ ] **The outage pop-up.** Restart the app, stop the server and dictate. A
+      dark pop-up appears at the bottom right saying the server cannot be
+      reached and asking you to be patient for about 30 seconds. It never
+      takes the keyboard, and a click closes it.
 - [ ] **Server back.** Start the server. Within about a minute a
       notification says it is back.
 - [ ] **Hardware detection on the second computer.** Advanced tab > Detect.
