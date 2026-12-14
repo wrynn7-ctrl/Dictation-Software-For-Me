@@ -130,7 +130,7 @@ On a second computer with the networked edition installed:
 - [ ] **Server off, no fallback.** Stop the server (Ctrl+C). Dictating shows
       an error and types nothing. Start the server: it works again without
       restarting the app.
-- [ ] **Server off, with fallback.** Tick the fallback box on the Server
+- [x] **Server off, with fallback.** Tick the fallback box on the Server
       tab, stop the server, and dictate. After a few seconds a notification
       says this computer's own model is in use and the text appears. If that
       computer has no NVIDIA card and is set to Whisper, a second

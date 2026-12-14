@@ -234,6 +234,8 @@ For Ubuntu with GNOME on Wayland, using the dictation server for speech.
 - [x] Linux server: setup script, runs as a service at boot (`linux/setup-server.sh`)
 - [x] Linux server without an NVIDIA card: `bash linux/setup-server.sh --cpu` (Parakeet on the processor)
 - [x] Confirmed on the Ubuntu VM: the `--cpu` setup script runs to the end
+- [x] Confirmed with a real outage: with the server stopped, the Windows PC said so
+      and carried on with its own model (first phrase took 25 s while it loaded)
 - [x] Confirmed between two real machines: a Windows PC signed in to the server on
       the Ubuntu VM (Parakeet on the processor) and dictates through it
 - [x] Other ways to type, chosen in Settings > Troubleshooting: GNOME's
