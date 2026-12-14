@@ -148,8 +148,8 @@ On a second computer with the networked edition installed:
 ## 5b. The server on the Ubuntu VM (processor only)
 
 - [x] `bash linux/setup-server.sh --cpu` finishes without errors.
-- [ ] `.venv/bin/python -m dictation_server add-user YOURNAME` accepts a password.
-- [ ] `sudo systemctl enable --now dictation-server`, then
+- [x] `.venv/bin/python -m dictation_server add-user YOURNAME` accepts a password.
+- [x] `sudo systemctl enable --now dictation-server`, then
       `systemctl status dictation-server` says "active (running)".
 - [ ] `.venv/bin/python -m dictation_server code` prints the security code.
 - [ ] A Windows PC with the networked edition signs in to the VM's address

@@ -68,6 +68,10 @@ Setup finished. Next:
   3. See its security code (devices show it when signing in):
          .venv/bin/python -m dictation_server code
 
+  4. On each device, sign in to this machine's address:
+         $(hostname -I 2>/dev/null | awk '{print $1}')
+     (run  hostname -I  to see it again; use the first address it prints)
+
 If the firewall is on, allow the port:   sudo ufw allow 8765/tcp
 For an older card such as a GTX 1080, add  --compute-type float32  to the
 ExecStart line in /etc/systemd/system/dictation-server.service.

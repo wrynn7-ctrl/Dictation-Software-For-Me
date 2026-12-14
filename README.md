@@ -454,6 +454,20 @@ python -m dictation_server revoke DEVICE_ID
 `revoke` signs a lost or retired device out for good. Running `add-user`
 again with the same name changes that account's password.
 
+### If a device cannot reach the server
+
+- **Check the address.** On a Linux server run `hostname -I` and use the
+  first address it prints; on a Windows server run `ipconfig` and use the
+  IPv4 Address. A wrong address is the most common cause.
+- **Firewall.** Windows: allow Python on private networks when asked.
+  Ubuntu: `sudo ufw allow 8765/tcp` if `sudo ufw status` says active.
+- **A VPN app such as Mullvad** blocks your own network by default. Switch on
+  "Local network sharing" in its settings, on the device and on the server.
+- **A server in a virtual machine** is only reachable from other computers if
+  the VM's network adapter is set to Bridged.
+- From Windows, `Test-NetConnection ADDRESS -Port 8765` in PowerShell says
+  whether the server can be reached at all.
+
 The server is meant for your home network. To reach it from elsewhere, use a
 VPN into your home network rather than opening the port to the internet.
 
