@@ -139,8 +139,8 @@ class Tray(QObject):
         if sys.platform in ("win32", "linux"):
             self.autostart = self.menu.addAction("Start with Windows" if sys.platform == "win32" else "Start at login")
             self.autostart.setCheckable(True)
-            self.autostart.setChecked(startup.is_enabled())
-            self.autostart.triggered.connect(startup.set_enabled)
+            self.autostart.setChecked(cfg.start_at_login)
+            self.autostart.triggered.connect(self.set_autostart)
 
         self.menu.addSeparator()
         self.menu.addAction("Settings…").triggered.connect(self.open_settings)
@@ -208,6 +208,21 @@ class Tray(QObject):
         for name, value in fields.items():
             setattr(saved, name, value)
         config_mod.save(saved, self.config_path)
+
+    # -- starting when the computer does ---------------------------------------------
+    def apply_autostart(self, enabled: bool) -> None:
+        """Make the system's start-at-login entry match the setting. When on it is rewritten
+        each time, so it always points at the copy of the app that is in use."""
+        try:
+            startup.set_enabled(enabled)
+        except OSError as exc:
+            self.show_notice(f"Could not change whether Dictation starts with the computer: {exc}")
+        if hasattr(self, "autostart"):
+            self.autostart.setChecked(enabled)
+
+    def set_autostart(self, enabled: bool) -> None:
+        self._save_fields(start_at_login=bool(enabled))
+        self.apply_autostart(bool(enabled))
 
     def set_status_window(self, shown: bool) -> None:
         self._save_fields(status_window=bool(shown))
@@ -286,6 +301,8 @@ class Tray(QObject):
         self.cfg = cfg
         self.mode_actions[cfg.mode].setChecked(True)
         self._use_status_window(cfg)
+        if cfg.start_at_login != old.start_at_login:
+            self.apply_autostart(cfg.start_at_login)
         if cfg.status_window and (not old.status_window or cfg.linux_windows != old.linux_windows):
             self._warn_if_wayland(cfg)
         self.controller.apply_config(cfg)
@@ -465,5 +482,6 @@ def run(cfg: Config, config_path: Path, log_path: Path | None) -> int:
     if not QSystemTrayIcon.isSystemTrayAvailable():
         QMessageBox.critical(None, "Dictation", "No notification area is available on this system.")
         return 1
-    tray = Tray(cfg, config_path, log_path)  # noqa: F841 (kept alive by this reference)
+    tray = Tray(cfg, config_path, log_path)
+    tray.apply_autostart(cfg.start_at_login)
     return app.exec()

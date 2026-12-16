@@ -144,6 +144,12 @@ Add to it whenever something is decided.
 - A separate "server setup" session will guide setting the machine up, with
   the three repositories attached for reading only. Each repository carries a
   `DEPLOY.md` saying what it needs from the machine; this one's is written.
+- **Starting with the computer is a setting, on by default.** Asked for so
+  the app is simply there after signing in to Windows. A tick box on the
+  General tab and the existing tray menu item both change it. The app applies
+  the setting each time it starts, so existing installs switch on at the next
+  update, and switching it off sticks. Kept per device, not shared through
+  the server.
 
 ## Done
 

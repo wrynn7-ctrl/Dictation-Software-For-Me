@@ -285,8 +285,14 @@ Running from the project folder (`Dictation.bat`) gives the networked edition.
 The program goes into `C:\Program Files\Dictation` with a Start-menu entry
 and an uninstaller. Your settings, shortcuts and macros are kept where they
 already are (`%APPDATA%\Dictation`), so installing, updating or uninstalling
-does not touch them. If "Start with Windows" was ticked before, untick and
-re-tick it once so it points at the installed program.
+does not touch them.
+
+**Starting with Windows.** Dictation starts by itself when you sign in to
+Windows (on Linux, when you log in). This is on unless you switch it off, with
+the tick box at the top of Settings > General or "Start with Windows" in the
+tray menu. Each time the app starts with the setting on it rewrites the
+start-up entry, so it always points at the copy you are using. The choice is
+kept per computer and is not shared through the server.
 
 Installing matters for macro protection: files in Program Files cannot be
 changed without administrator approval, so the tamper check itself cannot be

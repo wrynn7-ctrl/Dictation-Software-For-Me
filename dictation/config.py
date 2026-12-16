@@ -49,6 +49,7 @@ class Config:
     input_device: str | int | None = None  # None = Windows default microphone
     keep_mic_open: bool = True  # avoids clipping the first word
     beep: bool = True
+    start_at_login: bool = True  # start Dictation when you sign in to Windows (or log in on Linux)
     # A small box on screen showing "Listening" / "Transcribing"; drag it where you like.
     status_window: bool = False
     status_window_pos: list[int] | None = None  # None = bottom centre of the main screen

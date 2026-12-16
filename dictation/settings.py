@@ -261,6 +261,12 @@ class SettingsDialog(QDialog):
         self.keep_mic_open.setChecked(cfg.keep_mic_open)
         self.keep_mic_open.setToolTip("Prevents the first word being cut off. Turn off to open the microphone only while you dictate.")
 
+        import sys
+
+        self.start_at_login = QCheckBox("Start Dictation when Windows starts" if sys.platform == "win32"
+                                        else "Start Dictation when I log in")
+        self.start_at_login.setChecked(cfg.start_at_login)
+        self.start_at_login.setToolTip("Also in the tray icon's menu.")
         self.status_window = QCheckBox("Show a small status window on screen while dictating")
         self.status_window.setChecked(cfg.status_window)
         self.status_window.setToolTip("Shows Listening, Transcribing or Asleep. Drag it anywhere; double-click it to hide it. "
@@ -296,6 +302,7 @@ class SettingsDialog(QDialog):
         form.addRow("Microphone", self.microphone)
         form.addRow("", self.beep)
         form.addRow("", self.keep_mic_open)
+        form.addRow("", self.start_at_login)
         form.addRow("", self.status_window)
         form.addRow("", self.short_stop)
         form.addRow("", delay_row)
@@ -732,7 +739,7 @@ class SettingsDialog(QDialog):
             literal_word_enabled=self.literal_on.isChecked(), literal_word=literal or self.cfg.literal_word,
             engine=self.engine.currentData(), model=value(self.model), device=self.device.currentData(),
             compute_type=value(self.compute_type), language=self.language.text().strip(),
-            status_window=self.status_window.isChecked(), short_phrase_stop=self.short_stop.isChecked(),
+            start_at_login=self.start_at_login.isChecked(), status_window=self.status_window.isChecked(), short_phrase_stop=self.short_stop.isChecked(),
             typing_delay_enabled=self.typing_delay_on.isChecked(), typing_delay_ms=self.typing_delay.value(),
         )
         cfg = replace(cfg, **self._linux_choices())

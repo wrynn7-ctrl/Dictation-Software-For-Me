@@ -380,3 +380,39 @@ def test_notices_use_the_apps_own_popup(app, tmp_path):
     assert window.isVisible() and window._body.text() == "again"
     assert NoticeWindow.seconds_for("short") == 8 and NoticeWindow.seconds_for("x" * 1000) == 30
     t.exit()
+
+
+def test_start_at_login_is_on_by_default_and_can_be_switched_off(app, tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    calls = []
+    monkeypatch.setattr(tray.startup, "set_enabled", calls.append)
+    path = tmp_path / "config.json"
+    cfg = config.load(path)
+    assert cfg.start_at_login  # on unless switched off
+    t = tray.Tray(cfg, path, None, controller_factory=FakeController)
+    assert t.autostart.isChecked() and calls == []  # building the menu changes nothing on the computer
+    t.apply_autostart(cfg.start_at_login)  # what the app does when it starts
+    assert calls == [True]
+
+    t.autostart.trigger()  # unticked in the tray menu
+    assert calls == [True, False] and not config.load(path).start_at_login
+
+    t.apply_settings(replace(t.cfg, start_at_login=True))  # ticked again in the settings window
+    assert calls == [True, False, True] and t.autostart.isChecked()
+    t.apply_settings(replace(t.cfg, beep=False))  # an unrelated change leaves it alone
+    assert len(calls) == 3
+
+    dialog = settings.SettingsDialog(t.cfg, microphones=lambda: [])
+    assert dialog.start_at_login.isChecked()
+    dialog.start_at_login.setChecked(False)
+    assert not dialog.new_config().start_at_login
+
+    def refuse(enabled):
+        raise OSError("registry locked")
+    notices = []
+    monkeypatch.setattr(tray.startup, "set_enabled", refuse)
+    monkeypatch.setattr(t, "show_notice", notices.append)
+    t.apply_autostart(True)
+    assert "registry locked" in notices[0]
+    t.exit()

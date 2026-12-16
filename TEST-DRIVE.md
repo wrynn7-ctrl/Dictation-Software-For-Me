@@ -105,6 +105,11 @@ These were added after parts 1 to 4 were ticked.
 - [ ] **Typing delay.** General tab: tick "Type more slowly", leave 10 ms.
       Dictate a sentence: it appears a little more slowly, with nothing
       missing. "Scratch that" still removes it. Untick afterwards.
+- [ ] **Starts with Windows.** After installing this version and running it
+      once, the tray menu shows "Start with Windows" ticked without you doing
+      anything. Restart the PC and sign in: the tray icon appears by itself.
+      Then untick it (tray menu or Settings > General), restart: it does not
+      start. Tick it again.
 - [ ] **Press-once mode.** Hotkey mode > "Press once". Press the hotkey, say
       one sentence and stop: it is typed and the icon goes back to green by
       itself. Press again for the next sentence.
