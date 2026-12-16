@@ -82,3 +82,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           "{0:N0} MB installer" -f ((Get-Item dist\${{ matrix.setup }}.exe).Length / 1MB)
           "{0:N0} MB app folder" -f ((Get-ChildItem dist\${{ matrix.folder }} -Recurse | Measure-Object Length -Sum).Sum / 1MB)
+      - name: Run the installer and check what it leaves behind
+        if: steps.changed.outputs.build == 'yes'
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\${{ matrix.setup }}.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$PWD\dist\install.log" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content dist\install.log -Tail 40; exit 1 }
+          $program = "$env:ProgramFiles\Dictation\Dictation.exe"
+          $shortcut = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Dictation.lnk"
+          foreach ($path in $program, $shortcut) {
+            if (Test-Path -LiteralPath $path) { "Found: $path" } else { "MISSING: $path"; Select-String -Path dist\install.log -Pattern 'icon|shortcut|Dest filename' | Select-Object -Last 20; exit 1 }
+          }
+          $target = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
+          "Start menu shortcut opens: $target"
+          if ($target -ne $program) { exit 1 }
