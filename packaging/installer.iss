@@ -2,7 +2,7 @@
 ; Installs to Program Files, where changing the program needs administrator
 ; approval. That is what stops someone removing the macro tamper check.
 
-#define AppVersion "0.14.0"
+#define AppVersion "0.14.1"
 ; Built twice: plain for the one-computer edition, and with /DNetworked for the
 ; edition that can use a dictation server. Both install to the same place, so
 ; installing one replaces the other and keeps your settings.

@@ -294,6 +294,12 @@ tray menu. Each time the app starts with the setting on it rewrites the
 start-up entry, so it always points at the copy you are using. The choice is
 kept per computer and is not shared through the server.
 
+If the copy you run is on a drive other than the Windows one (for example a
+BitLocker drive you unlock by hand after signing in), the app puts a small
+waiting script in `%APPDATA%\Dictation` and starts that instead. It checks
+every five seconds for up to twelve hours and starts Dictation as soon as the
+drive is unlocked.
+
 Installing matters for macro protection: files in Program Files cannot be
 changed without administrator approval, so the tamper check itself cannot be
 quietly removed.

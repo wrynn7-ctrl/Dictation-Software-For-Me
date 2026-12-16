@@ -150,6 +150,12 @@ Add to it whenever something is decided.
   the setting each time it starts, so existing installs switch on at the next
   update, and switching it off sticks. Kept per device, not shared through
   the server.
+- **A copy on a locked drive waits for it.** The app runs from a BitLocker
+  drive that is unlocked by hand after sign-in, so Windows cannot start it
+  directly. When the app is on a drive other than the Windows one, the
+  start-up entry runs a small script kept on the Windows drive that waits
+  (up to 12 hours) for the drive and then starts the app. Auto-unlock was
+  the alternative and was not needed.
 
 ## Done
 

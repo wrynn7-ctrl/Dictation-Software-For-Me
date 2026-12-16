@@ -1,3 +1,6 @@
+import sys
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -812,3 +815,33 @@ def test_typing_delay(monkeypatch):
         replace(config.Config(), typing_delay_ms=0).validate()
     with pytest.raises(ValueError):
         replace(config.Config(), status_window_pos=[1]).validate()
+
+
+def test_startup_waits_for_a_drive_that_may_be_locked():
+    assert startup.on_other_drive(r"E:\Github\Dictation\.venv\Scripts\pythonw.exe", "C:")
+    assert not startup.on_other_drive(r"c:\Program Files\Dictation\Dictation.exe", "C:")
+    assert not startup.on_other_drive("/usr/bin/python3", "C:")
+    text = startup.wait_script(r"E:\it's\pythonw.exe", r"E:\it's\Dictation.pyw", r"E:\it's")
+    assert r"$exe = 'E:\it''s\pythonw.exe'" in text and "Test-Path -LiteralPath $exe" in text
+    assert "Start-Sleep" in text and "Start-Process" in text
+    assert startup.waiting_command(Path(r"C:\x\s.ps1")).endswith(r'-File "C:\x\s.ps1"')
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="runs real PowerShell")
+def test_the_waiting_script_really_starts_the_program(tmp_path):
+    import subprocess
+    import time
+
+    folder = tmp_path / "it's here"  # a space and an apostrophe in the path
+    folder.mkdir()
+    marker = folder / "started.txt"
+    launcher = folder / "launch.py"
+    launcher.write_text("import os, pathlib\npathlib.Path('started.txt').write_text(os.getcwd())\n")
+    script = folder / "start.ps1"
+    script.write_text(startup.wait_script(sys.executable, str(launcher), str(folder)), encoding="utf-8-sig")
+    subprocess.run(startup.waiting_command(script), check=True, timeout=60)
+    for _ in range(100):
+        if marker.exists() and marker.read_text():
+            break
+        time.sleep(0.1)
+    assert Path(marker.read_text()) == folder

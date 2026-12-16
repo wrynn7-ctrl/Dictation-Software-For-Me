@@ -110,6 +110,9 @@ These were added after parts 1 to 4 were ticked.
       anything. Restart the PC and sign in: the tray icon appears by itself.
       Then untick it (tray menu or Settings > General), restart: it does not
       start. Tick it again.
+- [ ] **Starts after unlocking the drive.** With the app on the BitLocker
+      drive: restart, sign in, leave E: locked for a minute (no icon, no
+      error), then unlock it. The tray icon appears within about ten seconds.
 - [ ] **Press-once mode.** Hotkey mode > "Press once". Press the hotkey, say
       one sentence and stop: it is typed and the icon goes back to green by
       itself. Press again for the next sentence.
