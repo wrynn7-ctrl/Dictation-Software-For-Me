@@ -21,6 +21,10 @@ AppId={{6C1B2B5E-7B0A-4F3C-9E55-0D1C7A9D4E21}
 AppName={#Title}
 AppVersion={#AppVersion}
 DefaultDirName={autopf}\Dictation
+; Always offer the choice of folder, on updates too. Program Files stays the
+; suggestion: anywhere else, the program's files can be changed without
+; administrator approval, which weakens the macro tamper check.
+DisableDirPage=no
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible

@@ -150,6 +150,8 @@ Add to it whenever something is decided.
   the setting each time it starts, so existing installs switch on at the next
   update, and switching it off sticks. Kept per device, not shared through
   the server.
+- **The installer always asks where to install.** Program Files remains the
+  suggestion because of the macro tamper check; another folder is allowed.
 - **A copy on a locked drive waits for it.** The app runs from a BitLocker
   drive that is unlocked by hand after sign-in, so Windows cannot start it
   directly. When the app is on a drive other than the Windows one, the

@@ -282,8 +282,9 @@ installing one replaces the other and nothing is lost. If you go from
 networked back to one-computer, the app simply uses this PC's own model again.
 Running from the project folder (`Dictation.bat`) gives the networked edition.
 
-The program goes into `C:\Program Files\Dictation` with a Start-menu entry
-and an uninstaller. Your settings, shortcuts and macros are kept where they
+The program goes into `C:\Program Files\Dictation` unless you pick another
+folder (the installer asks every time), with its own icon, a Start-menu entry
+and an uninstaller. Program Files is the safer choice, for the reason below. Your settings, shortcuts and macros are kept where they
 already are (`%APPDATA%\Dictation`), so installing, updating or uninstalling
 does not touch them.
 
