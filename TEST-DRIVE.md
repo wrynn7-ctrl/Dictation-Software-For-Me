@@ -105,6 +105,8 @@ These were added after parts 1 to 4 were ticked.
 - [ ] **Typing delay.** General tab: tick "Type more slowly", leave 10 ms.
       Dictate a sentence: it appears a little more slowly, with nothing
       missing. "Scratch that" still removes it. Untick afterwards.
+- [x] **Installer.** `build.bat` finds Inno Setup and makes the setup file;
+      running it installs the app and it runs.
 - [ ] **Starts with Windows.** After installing this version and running it
       once, the tray menu shows "Start with Windows" ticked without you doing
       anything. Restart the PC and sign in: the tray icon appears by itself.
