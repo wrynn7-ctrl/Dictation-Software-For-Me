@@ -40,6 +40,9 @@ class Config:
     # If on, saying this before a punctuation word types the word itself ("word comma").
     literal_word_enabled: bool = True
     literal_word: str = "word"
+    # "auto" = as the speech model writes them; "digits" = 3; "roman" = III.
+    # With the literal word, "word three" types the word.
+    numbers: str = "auto"
     # Shortcut phrase -> the longer text typed in its place.
     shortcuts: dict[str, str] = field(default_factory=dict)
     # Names and jargon the speech model should listen out for.
@@ -97,6 +100,8 @@ class Config:
                 raise ValueError(f"{name} must be one of {', '.join(allowed)}, not {getattr(self, name)!r}")
         if self.engine not in ("whisper", "parakeet-v2", "parakeet-v3"):
             raise ValueError(f'engine must be "whisper", "parakeet-v2" or "parakeet-v3", not {self.engine!r}')
+        if self.numbers not in ("auto", "digits", "roman"):
+            raise ValueError(f'numbers must be "auto", "digits" or "roman", not {self.numbers!r}')
         if self.punctuation not in ("auto", "spoken", "both"):
             raise ValueError(f'punctuation must be "auto", "spoken" or "both", not {self.punctuation!r}')
 

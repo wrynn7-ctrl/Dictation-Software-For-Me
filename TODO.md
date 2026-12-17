@@ -150,6 +150,13 @@ Add to it whenever something is decided.
   the setting each time it starts, so existing installs switch on at the next
   update, and switching it off sticks. Kept per device, not shared through
   the server.
+- **Numbers can always be written as digits or as Roman numerals.** A
+  setting on the General tab with three choices: as the speech model writes
+  them (the default), digits (3), Roman numerals (III). The request said
+  "Roman numerals"; both were built in case ordinary digits were meant.
+  "word three" types the word, the same rule as "word comma". A lone "one"
+  used as a pronoun ("no one", "one of them") is left as a word. Shared
+  between devices through the server, like punctuation.
 - **The installer always asks where to install.** Program Files remains the
   suggestion because of the macro tamper check; another folder is allowed.
 - **A copy on a locked drive waits for it.** The app runs from a BitLocker

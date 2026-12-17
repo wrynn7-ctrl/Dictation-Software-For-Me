@@ -220,7 +220,7 @@ class Controller:
     def _make_formatter(cfg: Config) -> Formatter:
         return Formatter(
             cfg.punctuation, cfg.spoken_commands, cfg.shortcuts, cfg.replacements,
-            literal_word=cfg.literal_word if cfg.literal_word_enabled else "",
+            literal_word=cfg.literal_word if cfg.literal_word_enabled else "", numbers=cfg.numbers,
         )
 
     def _apply_config(self, cfg: Config) -> None:

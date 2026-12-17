@@ -107,7 +107,7 @@ These were added after parts 1 to 4 were ticked.
       missing. "Scratch that" still removes it. Untick afterwards.
 - [x] **Installer.** `build.bat` finds Inno Setup and makes the setup file;
       running it installs the app and it runs.
-- [ ] **Starts with Windows.** After installing this version and running it
+- [x] **Starts with Windows.** After installing this version and running it
       once, the tray menu shows "Start with Windows" ticked without you doing
       anything. Restart the PC and sign in: the tray icon appears by itself.
       Then untick it (tray menu or Settings > General), restart: it does not
@@ -115,6 +115,10 @@ These were added after parts 1 to 4 were ticked.
 - [ ] **Starts after unlocking the drive.** With the app on the BitLocker
       drive: restart, sign in, leave E: locked for a minute (no icon, no
       error), then unlock it. The tray icon appears within about ten seconds.
+- [ ] **Numbers.** General tab > Numbers > "Always as digits". Say "I saw
+      three clients and twenty five came later": 3 and 25. Say "word three":
+      the word "three". "No one" stays as words. Then try "Always as Roman
+      numerals": "chapter three" gives "Chapter III".
 - [ ] **Press-once mode.** Hotkey mode > "Press once". Press the hotkey, say
       one sentence and stop: it is typed and the icon goes back to green by
       itself. Press again for the next sentence.

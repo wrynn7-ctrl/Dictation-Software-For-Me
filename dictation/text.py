@@ -177,11 +177,18 @@ class Formatter:
         shortcuts: dict[str, str] | None = None,
         replacements: dict[str, str] | None = None,
         literal_word: str = "",
+        numbers: str = "auto",
     ):
+        from .numbers import also_heard
+
         self.punctuation = punctuation
-        self._shortcuts = shortcuts or {}
-        self._replacements = replacements or {}
-        commands = DEFAULT_SPOKEN if commands is None else commands
+        # "digits" or "roman": numbers are rewritten first, so every phrase that is listened
+        # for must also be recognised with its numbers rewritten.
+        self.numbers = numbers
+        self._literal_word = literal_word
+        self._shortcuts = also_heard(shortcuts or {}, numbers)
+        self._replacements = also_heard(replacements or {}, numbers)
+        commands = also_heard(DEFAULT_SPOKEN if commands is None else commands, numbers)
         # Said before a punctuation word, this types the word itself ("word comma" -> "comma").
         self._literal = tuple(normalize(literal_word).split())
         self._punctuation = {
@@ -205,6 +212,10 @@ class Formatter:
         self._capitalize_next = snapshot
 
     def format(self, transcript: str) -> str:
+        if self.numbers != "auto":
+            from .numbers import convert
+
+            transcript = convert(transcript, self.numbers, self._literal_word)
         if self.punctuation in ("auto", "both"):
             text = replace_phrases(" ".join(transcript.split()), self._replacements)
             text = replace_phrases(text, self._shortcuts)

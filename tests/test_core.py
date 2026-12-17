@@ -845,3 +845,45 @@ def test_the_waiting_script_really_starts_the_program(tmp_path):
             break
         time.sleep(0.1)
     assert Path(marker.read_text()) == folder
+
+
+def test_numbers_as_digits_or_roman_numerals():
+    from dictation import numbers
+
+    d = lambda text: numbers.convert(text, "digits", "word")  # noqa: E731
+    r = lambda text: numbers.convert(text, "roman", "word")  # noqa: E731
+    assert numbers.convert("I saw three clients.", "auto", "word") == "I saw three clients."  # setting off
+    assert d("I saw three clients today.") == "I saw 3 clients today."
+    assert d("Twenty-three came, and one hundred and five left.") == "23 came, and 105 left."
+    assert d("two thousand five hundred and a hundred more") == "2500 and 100 more"
+    assert d("one, two, three") == "1, 2, 3"  # punctuation ends each number
+    assert d("in nineteen ninety nine and twenty twenty six") == "in 1999 and 2026"
+    assert d("three point one four dollars") == "3.14 dollars"
+    assert d("zero risk, fifteen hundred") == "0 risk, 1500"
+    assert d("No one knows which one of the two it was.") == "No one knows which one of the 2 it was."
+    assert d("I have one.") == "I have 1."
+    assert d("Session 25 stays as it is") == "Session 25 stays as it is"
+    # the literal word: the number as a word, however the speech model wrote it
+    assert d("Word three people and word 3 more, word twenty five.") == "Three people and three more, twenty five."
+    assert d("word comma") == "word comma"  # left for the punctuation step
+    assert numbers.convert("word three", "digits", "") == "word 3"  # literal word switched off
+
+    assert r("Chapter three, page 12.") == "Chapter III, page XII."
+    assert r("in nineteen ninety nine") == "in MCMXCIX"
+    assert r("zero risk and three point five and five thousand") == "zero risk and three point five and 5000"
+    assert r("word three and word 4") == "three and four"
+    assert r("$25 and 10:30 and 3rd") == "$25 and 10:30 and 3rd"
+    assert [numbers.roman(n) for n in (4, 9, 14, 40, 90, 400, 3999)] == ["IV", "IX", "XIV", "XL", "XC", "CD", "MMMCMXCIX"]
+    assert numbers.words(1250) == "one thousand two hundred and fifty" and numbers.words(21) == "twenty-one"
+
+
+def test_numbers_work_with_shortcuts_and_spoken_punctuation():
+    f = Formatter("auto", shortcuts={"note three": "Reviewed plan 3."}, literal_word="word", numbers="digits")
+    assert f.format("Add note three and four more.") == "Add Reviewed plan 3. and 4 more. "
+    f = Formatter("spoken", literal_word="word", numbers="digits")
+    assert f.format("Three people comma word three comma word comma full stop") == "3 people, three, comma. "
+    f = Formatter("both", literal_word="word", numbers="roman")
+    assert f.format("Chapter three comma page 12.") == "Chapter III, page XII. "
+    assert Formatter("auto").format("three people") == "three people "  # off unless chosen
+    with pytest.raises(ValueError):
+        config.Config(numbers="binary").validate()

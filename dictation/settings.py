@@ -254,6 +254,14 @@ class SettingsDialog(QDialog):
              ("Spoken only (say \"comma\", \"full stop\"…)", "spoken"),
              ("Automatic, and spoken words too", "both")], cfg.punctuation
         )
+        self.numbers = _combo(
+            [("As the speech model writes them", "auto"),
+             ("Always as digits (1, 2, 3)", "digits"),
+             ("Always as Roman numerals (I, II, III)", "roman")], cfg.numbers
+        )
+        self.numbers.setToolTip(
+            "To type a number as a word, say the literal word first: \"word three\" types \"three\". "
+            "The literal word is set on the Spoken punctuation tab.")
         self.microphone = _combo([(DEFAULT_MIC, None)] + [(name, name) for name in microphones()], cfg.input_device)
         self.beep = QCheckBox("Play a tone when listening starts and stops")
         self.beep.setChecked(cfg.beep)
@@ -299,6 +307,7 @@ class SettingsDialog(QDialog):
         form.addRow("Hotkey mode", self.mode)
         form.addRow("Pause that ends a phrase", self.pause)
         form.addRow("Punctuation", self.punctuation)
+        form.addRow("Numbers", self.numbers)
         form.addRow("Microphone", self.microphone)
         form.addRow("", self.beep)
         form.addRow("", self.keep_mic_open)
@@ -731,6 +740,7 @@ class SettingsDialog(QDialog):
         cfg = replace(
             self.cfg,
             hotkey=combo, mode=self.mode.currentData(), punctuation=self.punctuation.currentData(),
+            numbers=self.numbers.currentData(),
             input_device=self.microphone.currentData(), beep=self.beep.isChecked(),
             keep_mic_open=self.keep_mic_open.isChecked(), spoken_commands=commands,
             pause_seconds=round(self.pause.value(), 1), voice_commands=voice,

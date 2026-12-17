@@ -30,7 +30,7 @@ RETRY_SERVER_AFTER = 60.0  # seconds on the local model before trying the server
 # microphone, mode…) belong to each device.
 SYNCED = (
     "language", "punctuation", "spoken_commands", "voice_commands", "command_prefix_enabled",
-    "command_prefix", "literal_word_enabled", "literal_word", "shortcuts", "vocabulary", "replacements",
+    "command_prefix", "literal_word_enabled", "literal_word", "numbers", "shortcuts", "vocabulary", "replacements",
 )
 _LOOPBACK = ("127.0.0.1", "localhost", "::1")
 

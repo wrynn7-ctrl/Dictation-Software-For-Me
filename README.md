@@ -93,6 +93,22 @@ anywhere and it stays there; double-click it to hide it again.
   lose letters when text arrives at full speed, such as some remote desktops
   and web forms. At 10 ms a 100-character sentence takes about a second.
 
+### Numbers
+
+Speech models choose for themselves whether to write "three" or "3". Settings
+> General > **Numbers** makes it consistent:
+
+- **As the speech model writes them** (the default): nothing is changed.
+- **Always as digits**: "three clients" is typed as "3 clients", "twenty-five"
+  as "25", "nineteen ninety nine" as "1999", "three point five" as "3.5".
+- **Always as Roman numerals**: "chapter three" is typed as "Chapter III".
+  This covers 1 to 3999; zero and decimals stay as words.
+
+To type a number as a word, say the literal word first, the same way as for
+punctuation: "word three" types "three". A lone "one" that is not a count is
+left alone ("no one", "the one", "one of them"). Ordinals ("third") and times
+the model writes itself ("10:30") are not changed.
+
 ## Voice commands
 
 Say one of these on its own, with a pause before and after, and it is obeyed
